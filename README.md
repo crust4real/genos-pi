@@ -9,15 +9,16 @@ It runs on top of Raspberry Pi OS. It doesn't replace it: a small Python server
 
 ## Install on the Pi
 
-You need Raspberry Pi OS **desktop** (Bookworm or later). Copy `GenOS-Pi.tar.gz` to the Pi,
-then:
+You need Raspberry Pi OS **desktop** (Bookworm or later). In a terminal on the Pi:
 
 ```bash
-tar xzf GenOS-Pi.tar.gz
-cd GenOS-Pi
-bash install.sh              # adds Gen OS to the app menu
-bash install.sh --autostart  # ...and opens it full screen at every login
+curl -fsSL https://github.com/crust4real/genos-pi/releases/latest/download/GenOS-Pi.tar.gz | tar xz
+cd GenOS-Pi && bash install.sh --autostart
 ```
+
+Leave off `--autostart` if you don't want Gen OS to open full screen at every login.
+You can also download `GenOS-Pi.tar.gz` from the
+[Releases page](https://github.com/crust4real/genos-pi/releases) and copy it over.
 
 Open it from the app menu, or run `genos`. To leave it, press the power button
 (top right) and choose **Exit Gen OS**.

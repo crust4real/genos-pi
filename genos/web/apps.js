@@ -24,14 +24,13 @@
 
   async function go(url, label) {
     try {
-      const r = await Gen.api("/api/browse", { url });
-      if (!r.ok) throw new Error();
+      await Gen.api("/api/browse", { url });
       const list = [{ url, label: label || url }, ...recent().filter((x) => x.url !== url)].slice(0, 6);
       localStorage.setItem(recentKey, JSON.stringify(list));
       renderRecent();
       Gen.toast("Opening in the browser…");
-    } catch {
-      Gen.toast("Couldn't open the browser");
+    } catch (err) {
+      Gen.toast(`Couldn't open the browser: ${err.message}`);
     }
   }
 
@@ -83,7 +82,7 @@
       cwd = data.path;
       render(data);
     } catch (err) {
-      Gen.toast(err.message === "Not found" ? "That folder doesn't exist yet" : err.message);
+      Gen.toast(err.message === "Not found" ? "That folder doesn't exist yet" : `Files: ${err.message}`);
       if (path !== "") load("");
     }
   }
@@ -129,9 +128,9 @@
 
   async function openWithApp(path, name) {
     try {
-      const r = await Gen.api("/api/open", { path });
-      Gen.toast(r.ok ? `Opening ${name}…` : "No app can open that file");
-    } catch (err) { Gen.toast(err.message); }
+      await Gen.api("/api/open", { path });
+      Gen.toast(`Opening ${name}…`);
+    } catch (err) { Gen.toast(`Couldn't open ${name}: ${err.message}`); }
   }
 
   async function preview(it, path) {

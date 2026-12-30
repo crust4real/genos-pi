@@ -28,7 +28,8 @@ class Session:
         self.cond = threading.Condition()
         self.touched = time.time()
         home = os.path.expanduser("~")
-        env = dict(os.environ, TERM="dumb", PAGER="cat", GIT_PAGER="cat", COLUMNS="100", LINES="40")
+        import session
+        env = dict(session.session_env(), TERM="dumb", PAGER="cat", GIT_PAGER="cat", COLUMNS="100", LINES="40")
         if IS_LINUX:
             import pty
             shell = os.environ.get("SHELL") or shutil.which("bash") or "/bin/sh"

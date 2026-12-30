@@ -34,6 +34,7 @@ To remove it, run `bash uninstall.sh`. Photos stay in `~/Pictures/GenOS`.
 | Gen Camera (any USB webcam) and sample photo | `genos/web/camera.js` |
 | Editor: Before/After, Auto HDR, AI Night Boost, Pro Color | `genos/web/editor.js`, `worker.js` |
 | Gen Browser, Gen Files, Gen Terminal | `genos/web/apps.js` |
+| Settings, on-screen keyboard | `genos/web/settings.js`, `keyboard.js`, `genos/settings_api.py` |
 | Local API: apps, launch, stats, photos, power, files, terminal | `genos/server.py`, `files_api.py`, `terminal.py` |
 
 The dock has four built-in Gen apps. A Pi has no phone or SMS, so Phone and Messages
@@ -48,7 +49,20 @@ are gone.
   Full-screen programs such as nano or htop need the desktop terminal from the
   app drawer.
 
+- **Settings** (gear, top right): Performance Mode, 24-hour clock, accent colour,
+  brightness (where the screen allows it), volume, Wi-Fi, the on-screen keyboard,
+  open at login, restart and shut down, About, and **Diagnostics**.
+- **Gen Keyboard:** an on-screen keyboard that appears when you tap a text box
+  with a finger. Set it to Always or Off in Settings.
+
 The app drawer also lists every app installed on the Pi.
+
+## If something doesn't work
+
+Open **Settings → Diagnostics → Run check**. It tests the browser, files, terminal,
+Trash, sound and Wi-Fi on your Pi and says what's missing. If a red banner says the
+background service is out of date, tap **Close Gen OS** and open it again from the
+app menu.
 
 **Performance Mode** turns off animations and the glass refraction, keeping only
 a plain blur. Turn it on if the Pi feels slow.

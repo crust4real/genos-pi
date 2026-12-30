@@ -30,24 +30,20 @@ mkdir -p "$APP_DIR" "$BIN_DIR"
 cp -r "$SRC/genos/." "$APP_DIR/"
 install -m 755 "$SRC/genos-launch.sh" "$BIN_DIR/genos"
 
-# Server as a user service, so it restarts if it ever stops.
-if command -v systemctl >/dev/null && systemctl --user show-environment >/dev/null 2>&1; then
-  say "Starting the Gen OS service"
-  mkdir -p "$HOME/.config/systemd/user"
-  cat > "$HOME/.config/systemd/user/genos.service" <<EOF
-[Unit]
-Description=Gen OS shell server
-
-[Service]
-ExecStart=/usr/bin/env python3 $APP_DIR/server.py --port 8765
-Restart=on-failure
-
-[Install]
-WantedBy=default.target
-EOF
-  systemctl --user daemon-reload
-  systemctl --user enable --now genos.service
-  systemctl --user restart genos.service
+# The server starts with Gen OS, inside the desktop session (see genos-launch.sh).
+# Remove the systemd service older versions used, and stop any old server.
+WAS_RUNNING=0
+pgrep -f "$APP_DIR/server.py" >/dev/null 2>&1 && WAS_RUNNING=1
+if command -v systemctl >/dev/null; then
+  systemctl --user disable --now genos.service >/dev/null 2>&1 || true
+  rm -f "$HOME/.config/systemd/user/genos.service"
+  systemctl --user daemon-reload >/dev/null 2>&1 || true
+fi
+pkill -f "$APP_DIR/server.py" 2>/dev/null || true
+if [ "$WAS_RUNNING" = 1 ]; then
+  say "Restarting the Gen OS server with the new version"
+  mkdir -p "$HOME/.cache"
+  nohup python3 "$APP_DIR/server.py" --port 8765 >"$HOME/.cache/genos.log" 2>&1 &
 fi
 
 say "Adding Gen OS to the app menu"

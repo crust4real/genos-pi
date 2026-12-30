@@ -22,6 +22,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
 import files_api
+import session
+import settings_api
 import terminal
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
@@ -166,12 +168,8 @@ def launch(app_id):
         cmd = ["gtk-launch", app_id]
     else:
         cmd = _command_for(entry)
-    try:
-        subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, start_new_session=True, cwd=HOME)
-        return True, entry["name"]
-    except OSError as exc:
-        return False, str(exc)
+    ok, msg = session.spawn(cmd)
+    return ok, entry["name"] if ok else msg
 
 
 # ---------------------------------------------------------------- stats
@@ -287,13 +285,19 @@ def power(action):
 def browse(url):
     """Open a web page in the Pi's normal browser (a separate window)."""
     if not url.startswith(("http://", "https://")) or any(c in url for c in "\r\n\x00"):
-        return False
-    if IS_LINUX and shutil.which("xdg-open"):
-        subprocess.Popen(["xdg-open", url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, start_new_session=True)
-        return True
-    import webbrowser
-    return webbrowser.open(url)
+        return False, "Not a web address"
+    if not IS_LINUX:
+        import webbrowser
+        return webbrowser.open(url), ""
+    if not session.has_display():
+        return False, "No screen session found for opening windows"
+    browser = session.find_browser()
+    if browser:
+        # The normal browser profile, as its own window above Gen OS.
+        return session.spawn([browser, "--new-window", url], wait=2.5)
+    if shutil.which("xdg-open"):
+        return session.spawn(["xdg-open", url])
+    return False, "No web browser is installed (sudo apt install chromium-browser)"
 
 
 # ---------------------------------------------------------------- http
@@ -341,7 +345,13 @@ class Handler(SimpleHTTPRequestHandler):
             if not self._api_ok():
                 return self.send_error(403)
             if path == "/api/ping":
-                return self._json({"ok": True})
+                return self._json({"ok": True, "version": settings_api.VERSION})
+            if path == "/api/settings":
+                return self._json(settings_api.info())
+            if path == "/api/wifi":
+                return self._json(settings_api.wifi_list())
+            if path == "/api/diagnostics":
+                return self._json({"checks": settings_api.diagnostics()})
             if path == "/api/stats":
                 return self._json(stats())
             if path == "/api/apps":
@@ -416,7 +426,11 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/power":
             return self._json({"ok": power(str(body.get("action", "")))})
         if path == "/api/browse":
-            return self._json({"ok": browse(str(body.get("url", "")))})
+            ok, msg = browse(str(body.get("url", "")))
+            return self._json({"ok": ok, "message": msg}, 200 if ok else 400)
+        if path.startswith("/api/settings/") or path.startswith("/api/wifi/"):
+            ok, msg = settings_api.handle(path, body)
+            return self._json({"ok": ok, "message": msg}, 200 if ok else 400)
         if path.startswith("/api/term/"):
             if path == "/api/term/start":
                 try:
@@ -435,7 +449,8 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             rel = str(body.get("path", ""))
             if path == "/api/open":
-                return self._json({"ok": files_api.open_file(rel)})
+                ok, msg = files_api.open_file(rel)
+                return self._json({"ok": ok, "message": msg}, 200 if ok else 400)
             if path == "/api/files/mkdir":
                 return self._json({"ok": files_api.make_folder(rel, str(body.get("name", "")))})
             if path == "/api/files/rename":

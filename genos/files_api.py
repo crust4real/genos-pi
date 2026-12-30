@@ -78,17 +78,16 @@ def read_file(rel):
 
 
 def open_file(rel):
+    import session
     full = resolve(rel)
     if not os.path.exists(full):
-        return False
-    if sys.platform.startswith("linux") and shutil.which("xdg-open"):
-        subprocess.Popen(["xdg-open", full], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, start_new_session=True)
-        return True
+        return False, "File not found"
     if sys.platform == "win32":
         os.startfile(full)  # preview on a PC
-        return True
-    return False
+        return True, ""
+    if shutil.which("xdg-open"):
+        return session.spawn(["xdg-open", full])
+    return False, "No app is set up to open files (xdg-open is missing)"
 
 
 def _clean_name(name):

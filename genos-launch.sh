@@ -1,20 +1,32 @@
 #!/usr/bin/env bash
-# Opens Gen OS full screen. Starts the local server first if it isn't running.
+# Opens Gen OS full screen. Starts the local server first, inside this desktop
+# session so apps it opens can show their windows, and replaces a server left
+# over from an older version.
 APP_DIR="$HOME/.local/share/genos"
 PORT=8765
 URL="http://localhost:$PORT/"
+WANT="$(cat "$APP_DIR/VERSION" 2>/dev/null)"
 
-up() { python3 -c "import urllib.request,sys; r=urllib.request.Request('${URL}api/ping', headers={'X-GenOS':'1'}); urllib.request.urlopen(r, timeout=1)" 2>/dev/null; }
+running_version() {
+  python3 - "$URL" <<'EOF' 2>/dev/null
+import json, sys, urllib.request
+req = urllib.request.Request(sys.argv[1] + "api/ping", headers={"X-GenOS": "1"})
+print(json.load(urllib.request.urlopen(req, timeout=1)).get("version", "old"))
+EOF
+}
 
-if ! up; then
-  systemctl --user start genos.service 2>/dev/null
-  sleep 1
-  if ! up; then
-    mkdir -p "$HOME/.cache"
-    nohup python3 "$APP_DIR/server.py" --port "$PORT" >"$HOME/.cache/genos.log" 2>&1 &
-  fi
-  for _ in $(seq 1 30); do up && break; sleep 0.2; done
-fi
+start_server() {
+  # An older install ran the server as a systemd service, outside the desktop session.
+  systemctl --user disable --now genos.service >/dev/null 2>&1
+  pkill -f "$APP_DIR/server.py" 2>/dev/null
+  sleep 0.3
+  mkdir -p "$HOME/.cache"
+  nohup python3 "$APP_DIR/server.py" --port "$PORT" >"$HOME/.cache/genos.log" 2>&1 &
+  for _ in $(seq 1 40); do [ -n "$(running_version)" ] && return; sleep 0.2; done
+  echo "Gen OS server didn't start; see ~/.cache/genos.log" >&2
+}
+
+[ "$(running_version)" = "$WANT" ] || start_server
 
 BROWSER="$(command -v chromium-browser || command -v chromium)"
 [ -n "$BROWSER" ] || { echo "Chromium is not installed" >&2; exit 1; }

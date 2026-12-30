@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="genos-version" content="1.2.0">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Gen OS</title>
 <link rel="stylesheet" href="styles.css">
@@ -23,6 +24,7 @@
         <span id="perf-label">Balanced</span>
       </button>
       <span id="top-meter" class="top-meter"></span>
+      <button id="settings-btn" class="glass round press" data-slot="settings" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
       <button id="power-btn" class="glass round press" aria-label="Power">
         <svg viewBox="0 0 24 24"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>
       </button>
@@ -220,6 +222,67 @@
   </form>
 </section>
 
+<!-- ============ SETTINGS ============ -->
+<section id="settings" class="view">
+  <header class="cam-top">
+    <button class="glass round press back-home" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+    <span class="cam-title">Settings</span>
+  </header>
+  <div class="st-body">
+    <div class="st-col">
+      <h3 class="st-h">Display</h3>
+      <div class="glass st-group">
+        <label class="st-row"><span>Performance Mode<small>Turns off animations and glass bending</small></span><input type="checkbox" id="st-perf" class="switch"></label>
+        <label class="st-row"><span>24-hour clock</span><input type="checkbox" id="st-24h" class="switch"></label>
+        <div class="st-row"><span>Accent colour</span><div id="st-accents" class="st-accents"></div></div>
+        <div class="st-row st-slider" id="st-bright-row" hidden><span>Brightness</span><input type="range" id="st-bright" min="5" max="100"></div>
+      </div>
+
+      <h3 class="st-h">Sound</h3>
+      <div class="glass st-group" id="st-sound">
+        <div class="st-row st-slider"><span>Volume</span><input type="range" id="st-vol" min="0" max="100"></div>
+        <label class="st-row"><span>Mute</span><input type="checkbox" id="st-mute" class="switch"></label>
+      </div>
+
+      <h3 class="st-h">Wi-Fi <button id="st-wifi-refresh" class="st-link press">Refresh</button></h3>
+      <div class="glass st-group" id="st-wifi"><div class="st-row st-muted">Loading…</div></div>
+
+      <h3 class="st-h">Keyboard</h3>
+      <div class="glass st-group">
+        <div class="st-row"><span>On-screen keyboard<small>Auto shows it when you tap a text box</small></span>
+          <div class="seg" id="st-kb"><button data-v="auto">Auto</button><button data-v="always">Always</button><button data-v="off">Off</button></div></div>
+      </div>
+
+      <h3 class="st-h">System</h3>
+      <div class="glass st-group">
+        <label class="st-row"><span>Open Gen OS at login</span><input type="checkbox" id="st-autostart" class="switch"></label>
+        <button class="st-row st-btn press" data-power="exit">Exit Gen OS</button>
+        <button class="st-row st-btn press" data-power="reboot">Restart Pi</button>
+        <button class="st-row st-btn danger press" data-power="poweroff">Shut down</button>
+      </div>
+
+      <h3 class="st-h">About</h3>
+      <div class="glass st-group" id="st-about"></div>
+
+      <h3 class="st-h">Diagnostics <button id="st-diag-run" class="st-link press">Run check</button></h3>
+      <div class="glass st-group" id="st-diag"><div class="st-row st-muted">Checks the browser, files, terminal and more on this Pi.</div></div>
+    </div>
+  </div>
+  <div id="st-ask" class="sheet-backdrop" hidden>
+    <form id="st-ask-form" class="glass power-sheet">
+      <div id="st-ask-title" class="sheet-title"></div>
+      <input id="st-ask-input" class="sheet-input" type="password" placeholder="Wi-Fi password" spellcheck="false">
+      <button class="sheet-btn press" type="submit">Connect</button>
+      <button class="sheet-btn ghost press" type="button" id="st-ask-cancel">Cancel</button>
+    </form>
+  </div>
+</section>
+
+<div id="service-banner" class="glass service-banner" hidden>
+  <span></span>
+  <button id="service-fix" class="pill-btn press">Close Gen OS</button>
+  <small>Then open Gen OS again from the app menu. That starts the right version.</small>
+</div>
 <div id="toast" class="glass toast" role="status"></div>
 
 <script src="glass.js"></script>
@@ -227,5 +290,7 @@
 <script src="camera.js"></script>
 <script src="editor.js"></script>
 <script src="apps.js"></script>
+<script src="keyboard.js"></script>
+<script src="settings.js"></script>
 </body>
 </html>

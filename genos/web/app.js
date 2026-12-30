@@ -10,8 +10,11 @@ const Gen = (window.Gen = {
       if (body instanceof Blob) { opts.body = body; opts.headers["Content-Type"] = body.type; }
       else { opts.body = JSON.stringify(body); opts.headers["Content-Type"] = "application/json"; }
     }
-    const res = await fetch(path, opts);
+    let res;
+    try { res = await fetch(path, opts); }
+    catch { Gen.serviceDown(); throw new Error("the Gen OS service isn't running"); }
     const data = await res.json().catch(() => ({}));
+    if (res.status === 404 && !data.message) { Gen.serviceDown(true); throw new Error("the Gen OS service is out of date"); }
     if (!res.ok) throw new Error(data.message || data.error || res.statusText);
     return data;
   },
@@ -28,6 +31,22 @@ const Gen = (window.Gen = {
     requestAnimationFrame(() => GenGlass.scan());
   },
   get animate() { return !document.body.classList.contains("perf"); },
+  version: document.querySelector('meta[name="genos-version"]').content,
+  serviceDown(outdated) {
+    const b = $("#service-banner");
+    b.querySelector("span").textContent = outdated
+      ? "Gen OS was updated but its background service is still the old version."
+      : "Gen OS's background service isn't running.";
+    b.hidden = false;
+  },
+});
+
+// The page and the server must be the same version (an old server can
+// survive an update and doesn't know the newer apps).
+Gen.api("/api/ping").then((r) => { if (r.version !== Gen.version) Gen.serviceDown(true); }).catch(() => {});
+$("#service-fix").addEventListener("click", async () => {
+  try { await Gen.api("/api/power", { action: "exit" }); } catch { /* fall through */ }
+  Gen.toast("Open Gen OS again from the app menu");
 });
 
 /* ---------------- Performance Mode ---------------- */
@@ -45,13 +64,32 @@ $("#perf-toggle").addEventListener("click", () => {
   Gen.toast(on ? "Performance Mode on: animations off" : "Animations on");
 });
 setPerf(localStorage.getItem("genos.perf") === "1");
+Gen.setPerf = setPerf;
+
+/* ---------------- accent colour ---------------- */
+Gen.ACCENTS = {
+  blue: ["#1A4BFF", "26, 75, 255", "#4A78FF", "#1236D0"],
+  violet: ["#7A3DFF", "122, 61, 255", "#9A6BFF", "#5420D6"],
+  teal: ["#00A79D", "0, 167, 157", "#2FC9BE", "#007F77"],
+  orange: ["#FF6A1A", "255, 106, 26", "#FF8C4A", "#D24E06"],
+  pink: ["#FF2E7E", "255, 46, 126", "#FF5E9C", "#D10F5C"],
+};
+Gen.setAccent = (name) => {
+  const a = Gen.ACCENTS[name] || Gen.ACCENTS.blue;
+  const s = document.documentElement.style;
+  s.setProperty("--blue", a[0]); s.setProperty("--accent-rgb", a[1]);
+  s.setProperty("--accent-hi", a[2]); s.setProperty("--accent-lo", a[3]);
+  localStorage.setItem("genos.accent", name);
+};
+Gen.setAccent(localStorage.getItem("genos.accent") || "blue");
 
 /* ---------------- clock ---------------- */
 const clockEl = $("#clock");
 let shownTime = "";
 function renderClock() {
   const now = new Date();
-  const time = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M/i, "");
+  const h24 = localStorage.getItem("genos.clock24") === "1";
+  const time = now.toLocaleTimeString([], { hour: h24 ? "2-digit" : "numeric", minute: "2-digit", hourCycle: h24 ? "h23" : "h12" }).replace(/\s?[AP]M/i, "");
   $("#top-time").textContent = time;
   $("#date").textContent = now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
   const h = now.getHours();
@@ -70,6 +108,7 @@ function renderClock() {
 }
 renderClock();
 setInterval(renderClock, 1000);
+Gen.refreshClock = () => { shownTime = ""; renderClock(); };
 
 /* ---------------- status rings ---------------- */
 const CIRC = 2 * Math.PI * 28;
@@ -149,6 +188,7 @@ function renderGrid() {
     { name: "Gen Camera", slot: "camera", open: () => Gen.openCamera() },
     { name: "Gen Files", slot: "files", open: () => Gen.openFiles() },
     { name: "Gen Terminal", slot: "terminal", open: () => Gen.openTerminal() },
+    { name: "Settings", slot: "settings", open: () => Gen.openSettings() },
   ].map((b) => ({ ...b, builtin: true }));
   const list = [...builtins, ...apps].filter((a) => a.name.toLowerCase().includes(q));
   grid.innerHTML = "";
@@ -159,7 +199,7 @@ function renderGrid() {
     b.style.setProperty("--i", Math.min(i, 24));
     const icon = document.createElement("div");
     icon.className = "icon";
-    if (a.builtin) { icon.classList.add("builtin"); icon.innerHTML = $(`.dock-icon[data-slot="${a.slot}"]`).innerHTML; }
+    if (a.builtin) { icon.classList.add("builtin"); icon.innerHTML = $(`[data-slot="${a.slot}"]`).innerHTML; }
     else if (a.icon) { const img = new Image(); img.src = `/api/icon/${encodeURIComponent(a.id)}`; img.alt = ""; img.onerror = () => { icon.textContent = a.name[0]; }; icon.appendChild(img); }
     else icon.textContent = a.name[0];
     const label = document.createElement("span");

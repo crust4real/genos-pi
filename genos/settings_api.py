@@ -1,0 +1,243 @@
+"""Gen Settings: volume, brightness, Wi-Fi, open at login, about and diagnostics."""
+import glob
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+import files_api
+import session
+import terminal
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+try:
+    with open(os.path.join(HERE, "VERSION")) as fh:
+        VERSION = fh.read().strip()
+except OSError:
+    VERSION = "dev"
+
+IS_LINUX = sys.platform.startswith("linux")
+HOME = os.path.expanduser("~")
+AUTOSTART = os.path.join(HOME, ".config", "autostart", "genos.desktop")
+MENU_ENTRY = os.path.join(HOME, ".local", "share", "applications", "genos.desktop")
+
+
+def _run(cmd, timeout=8):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=session.session_env())
+        return r.returncode, (r.stdout or "") + (r.stderr or "")
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return 1, str(exc)
+
+
+# ---------------------------------------------------------------- sound
+
+def volume():
+    if shutil.which("wpctl"):
+        code, out = _run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
+        m = re.search(r"Volume:\s*([\d.]+)", out)
+        if code == 0 and m:
+            return {"available": True, "level": round(float(m.group(1)) * 100), "muted": "MUTED" in out}
+    if shutil.which("amixer"):
+        code, out = _run(["amixer", "sget", "Master"])
+        m = re.search(r"\[(\d+)%\](?:.*\[(on|off)\])?", out)
+        if code == 0 and m:
+            return {"available": True, "level": int(m.group(1)), "muted": m.group(2) == "off"}
+    return {"available": False}
+
+
+def set_volume(level, muted):
+    level = max(0, min(100, int(level)))
+    if shutil.which("wpctl"):
+        _run(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{level / 100:.2f}"])
+        _run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "1" if muted else "0"])
+        return True, ""
+    if shutil.which("amixer"):
+        _run(["amixer", "-q", "sset", "Master", f"{level}%", "mute" if muted else "unmute"])
+        return True, ""
+    return False, "No sound control found"
+
+
+# ---------------------------------------------------------------- brightness
+
+def _backlight():
+    for d in sorted(glob.glob("/sys/class/backlight/*")):
+        return d
+    return None
+
+
+def brightness():
+    d = _backlight()
+    if not d:
+        return {"available": False}
+    try:
+        with open(os.path.join(d, "brightness")) as fh:
+            cur = int(fh.read())
+        with open(os.path.join(d, "max_brightness")) as fh:
+            mx = int(fh.read()) or 1
+    except (OSError, ValueError):
+        return {"available": False}
+    return {"available": True, "level": round(cur * 100 / mx),
+            "writable": os.access(os.path.join(d, "brightness"), os.W_OK)}
+
+
+def set_brightness(level):
+    d = _backlight()
+    if not d:
+        return False, "No screen brightness control"
+    try:
+        with open(os.path.join(d, "max_brightness")) as fh:
+            mx = int(fh.read())
+        value = max(1, round(mx * max(5, min(100, int(level))) / 100))
+        with open(os.path.join(d, "brightness"), "w") as fh:
+            fh.write(str(value))
+        return True, ""
+    except PermissionError:
+        return False, "Brightness needs permission on this Pi"
+    except (OSError, ValueError) as exc:
+        return False, str(exc)
+
+
+# ---------------------------------------------------------------- wi-fi
+
+def _split_nmcli(line):
+    # nmcli -t escapes ':' inside values as '\:'
+    return [p.replace("\\:", ":") for p in re.split(r"(?<!\\):", line)]
+
+
+def wifi_list():
+    if not shutil.which("nmcli"):
+        return {"available": False, "networks": []}
+    code, out = _run(["nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "auto"], timeout=15)
+    if code != 0:
+        return {"available": True, "networks": [], "message": out.strip()[:200]}
+    best = {}
+    for line in out.splitlines():
+        parts = _split_nmcli(line)
+        if len(parts) < 4 or not parts[1]:
+            continue
+        net = {"ssid": parts[1], "signal": int(parts[2] or 0), "secure": parts[3] not in ("", "--"), "active": parts[0] == "*"}
+        old = best.get(net["ssid"])
+        if not old or net["active"] or (net["signal"] > old["signal"] and not old["active"]):
+            best[net["ssid"]] = net
+    nets = sorted(best.values(), key=lambda n: (not n["active"], -n["signal"]))
+    return {"available": True, "networks": nets[:20]}
+
+
+def wifi_connect(ssid, password):
+    if not shutil.which("nmcli"):
+        return False, "Wi-Fi control (nmcli) is not installed"
+    if not ssid or len(ssid) > 64:
+        return False, "Pick a network"
+    cmd = ["nmcli", "device", "wifi", "connect", ssid]
+    if password:
+        cmd += ["password", password]
+    code, out = _run(cmd, timeout=45)
+    if code == 0:
+        return True, f"Connected to {ssid}"
+    msg = out.strip().splitlines()[-1] if out.strip() else "Couldn't connect"
+    if "Secrets were required" in out or "802-11-wireless-security" in out:
+        msg = "Wrong password"
+    return False, msg[:160]
+
+
+# ---------------------------------------------------------------- open at login
+
+def autostart_on():
+    return os.path.exists(AUTOSTART)
+
+
+def set_autostart(on):
+    if on:
+        if not os.path.exists(MENU_ENTRY):
+            return False, "Gen OS isn't installed for this user (run install.sh)"
+        os.makedirs(os.path.dirname(AUTOSTART), exist_ok=True)
+        shutil.copyfile(MENU_ENTRY, AUTOSTART)
+    elif os.path.exists(AUTOSTART):
+        os.remove(AUTOSTART)
+    return True, ""
+
+
+# ---------------------------------------------------------------- about
+
+def _os_name():
+    try:
+        with open("/etc/os-release") as fh:
+            for line in fh:
+                if line.startswith("PRETTY_NAME="):
+                    return line.split("=", 1)[1].strip().strip('"')
+    except OSError:
+        pass
+    import platform
+    return f"{platform.system()} {platform.release()}"
+
+
+def _uptime():
+    try:
+        with open("/proc/uptime") as fh:
+            return int(float(fh.read().split()[0]))
+    except OSError:
+        return None
+
+
+def info():
+    from server import stats  # avoid a circular import at load time
+    return {
+        "version": VERSION, "os": _os_name(), "uptime": _uptime(),
+        "autostart": autostart_on(), "volume": volume(), "brightness": brightness(),
+        "wifi": shutil.which("nmcli") is not None, "stats": stats(),
+    }
+
+
+def diagnostics():
+    checks = []
+
+    def add(name, ok, detail=""):
+        checks.append({"name": name, "ok": bool(ok), "detail": detail})
+
+    add("Gen OS service", True, f"version {VERSION}")
+    env = session.session_env()
+    shown = env.get("WAYLAND_DISPLAY") or env.get("DISPLAY")
+    add("Screen session", session.has_display(),
+        ("can open windows" if shown or not IS_LINUX else "no WAYLAND_DISPLAY or DISPLAY found: log in to the desktop"))
+    b = session.find_browser()
+    add("Web browser", b or not IS_LINUX, os.path.basename(b) if b else "not installed: sudo apt install chromium-browser")
+    add("Open files", shutil.which("xdg-open") or not IS_LINUX, "xdg-open" if shutil.which("xdg-open") else "xdg-open missing: sudo apt install xdg-utils")
+    try:
+        n = len(files_api.listing("")["items"])
+        add("Files", True, f"{n} items in your home folder")
+    except Exception as exc:  # noqa: BLE001 - shown to the user
+        add("Files", False, str(exc)[:160])
+    try:
+        sid = terminal.start()
+        sess = terminal.get(sid)
+        data, _, alive = sess.read(0, timeout=3)
+        terminal.close(sid)
+        add("Terminal", alive or data, "shell started" if data else "shell started, no prompt yet")
+    except Exception as exc:  # noqa: BLE001
+        add("Terminal", False, str(exc)[:160])
+    add("Trash", shutil.which("gio") or shutil.which("trash-put") or not IS_LINUX,
+        "gio" if shutil.which("gio") else "no Trash tool: Move to Trash won't work")
+    add("Sound control", volume()["available"] or not IS_LINUX, "wpctl/amixer" if volume()["available"] else "no wpctl or amixer")
+    add("Wi-Fi control", shutil.which("nmcli") or not IS_LINUX, "nmcli" if shutil.which("nmcli") else "NetworkManager not found")
+    last = session.last_error()
+    if last:
+        add("Last app error", False, last)
+    return checks
+
+
+def handle(path, body):
+    try:
+        if path == "/api/settings/volume":
+            return set_volume(body.get("level", 50), bool(body.get("muted")))
+        if path == "/api/settings/brightness":
+            return set_brightness(body.get("level", 100))
+        if path == "/api/settings/autostart":
+            return set_autostart(bool(body.get("on")))
+        if path == "/api/wifi/connect":
+            return wifi_connect(str(body.get("ssid", "")), str(body.get("password", "")))
+    except (OSError, ValueError, TypeError) as exc:
+        return False, str(exc)[:160]
+    return False, "Unknown setting"

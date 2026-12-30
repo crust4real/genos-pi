@@ -1,0 +1,220 @@
+// Gen OS home: clock, status rings, dock, app drawer, Performance Mode, power menu.
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+const Gen = (window.Gen = {
+  async api(path, body) {
+    const opts = { headers: { "X-GenOS": "1" } };
+    if (body !== undefined) {
+      opts.method = "POST";
+      if (body instanceof Blob) { opts.body = body; opts.headers["Content-Type"] = body.type; }
+      else { opts.body = JSON.stringify(body); opts.headers["Content-Type"] = "application/json"; }
+    }
+    const res = await fetch(path, opts);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || data.error || res.statusText);
+    return data;
+  },
+  toast(msg) {
+    const t = $("#toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(t._h);
+    t._h = setTimeout(() => t.classList.remove("show"), 2600);
+  },
+  show(viewId) {
+    $$(".view").forEach((v) => v.classList.toggle("active", v.id === viewId));
+    document.dispatchEvent(new CustomEvent("genview", { detail: viewId }));
+    requestAnimationFrame(() => GenGlass.scan());
+  },
+  get animate() { return !document.body.classList.contains("perf"); },
+});
+
+/* ---------------- Performance Mode ---------------- */
+function setPerf(on) {
+  document.body.classList.toggle("perf", on);
+  $("#perf-toggle").classList.toggle("on", on);
+  $("#perf-toggle").setAttribute("aria-pressed", on);
+  $("#perf-label").textContent = on ? "Performance" : "Balanced";
+  localStorage.setItem("genos.perf", on ? "1" : "0");
+  GenGlass.setEnabled(!on);
+}
+$("#perf-toggle").addEventListener("click", () => {
+  const on = !document.body.classList.contains("perf");
+  setPerf(on);
+  Gen.toast(on ? "Performance Mode on: animations off" : "Animations on");
+});
+setPerf(localStorage.getItem("genos.perf") === "1");
+
+/* ---------------- clock ---------------- */
+const clockEl = $("#clock");
+let shownTime = "";
+function renderClock() {
+  const now = new Date();
+  const time = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M/i, "");
+  $("#top-time").textContent = time;
+  $("#date").textContent = now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+  const h = now.getHours();
+  $("#greeting").textContent = h >= 5 && h < 12 ? "Good morning" : h < 17 && h >= 12 ? "Good afternoon" : h >= 17 && h < 22 ? "Good evening" : "Good night";
+  if (time === shownTime) return;
+  // Each digit that changed rolls up into place.
+  const old = shownTime.padStart(time.length);
+  clockEl.innerHTML = "";
+  [...time].forEach((c, i) => {
+    const ch = document.createElement("span");
+    ch.className = "ch" + (shownTime && c !== old[i] ? " roll" : "");
+    ch.innerHTML = `<span>${c}</span>`;
+    clockEl.appendChild(ch);
+  });
+  shownTime = time;
+}
+renderClock();
+setInterval(renderClock, 1000);
+
+/* ---------------- status rings ---------------- */
+const CIRC = 2 * Math.PI * 28;
+const GB = 1024 ** 3;
+let lastStats = null;
+function setRing(key, fraction, value, label) {
+  const ring = $(`[data-ring="${key}"]`);
+  const f = Math.min(Math.max(fraction || 0, 0), 1);
+  ring.querySelector(".arc").style.strokeDashoffset = CIRC * (1 - f);
+  ring.querySelector(".arc").style.opacity = f > 0.005 ? 1 : 0;
+  ring.querySelector("b").textContent = value;
+  ring.querySelector("small").textContent = label;
+}
+function renderStats(s) {
+  if (s.battery) setRing("a", s.battery.percent / 100, s.battery.percent, s.battery.charging ? "Charging" : "Battery");
+  else setRing("a", (s.cpu ?? 0) / 100, s.cpu == null ? "--" : s.cpu + "%", "CPU");
+  setRing("b", s.ramTotal ? s.ramUsed / s.ramTotal : 0, (s.ramUsed / GB).toFixed(1), "RAM GB");
+  setRing("c", s.diskTotal ? s.diskFree / s.diskTotal : 0, Math.round(s.diskFree / GB), "GB free");
+  $("#top-meter").textContent = s.battery ? `${s.battery.percent}%` : s.temperature != null ? `${Math.round(s.temperature)}°C` : "";
+}
+function replayRings() {
+  // Rings sweep up from empty each time home comes back.
+  $$(".ring .arc").forEach((a) => { a.style.transition = "none"; a.style.strokeDashoffset = CIRC; });
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    $$(".ring .arc").forEach((a) => (a.style.transition = ""));
+    if (lastStats) renderStats(lastStats);
+  }));
+}
+async function pollStats() {
+  try {
+    lastStats = await Gen.api("/api/stats");
+    renderStats(lastStats);
+  } catch { /* server not up yet */ }
+}
+pollStats().then(replayRings);
+setInterval(() => { if ($("#home").classList.contains("active")) pollStats(); }, 3000);
+
+function replayHome() {
+  const home = $("#home");
+  home.classList.remove("replay", "active");
+  void home.offsetWidth;
+  home.classList.add("active");
+  replayRings();
+}
+window.addEventListener("focus", () => { if ($("#home").classList.contains("active")) replayHome(); });
+document.addEventListener("genview", (e) => { if (e.detail === "home") replayRings(); });
+
+/* ---------------- apps ---------------- */
+let apps = [], dock = {};
+async function loadApps() {
+  try {
+    const data = await Gen.api("/api/apps");
+    apps = data.apps; dock = data.dock;
+  } catch { apps = []; dock = {}; }
+  $$(".dock-icon").forEach((b) => b.classList.toggle("missing", b.dataset.slot !== "camera" && !dock[b.dataset.slot]));
+}
+async function launch(id, name) {
+  try {
+    await Gen.api("/api/launch", { id });
+    Gen.toast(`Opening ${name}…`);
+  } catch (err) {
+    Gen.toast(`Couldn't open ${name}: ${err.message}`);
+  }
+}
+loadApps();
+
+$$(".dock-icon").forEach((btn) => btn.addEventListener("click", () => {
+  const slot = btn.dataset.slot;
+  if (slot === "camera") return Gen.openCamera();
+  const id = dock[slot];
+  if (!id) return Gen.toast(`No ${btn.getAttribute("aria-label").toLowerCase()} app is installed`);
+  launch(id, btn.getAttribute("aria-label"));
+}));
+
+/* ---------------- drawer ---------------- */
+const drawer = $("#drawer"), grid = $("#app-grid"), search = $("#search");
+function renderGrid() {
+  const q = search.value.trim().toLowerCase();
+  const list = [{ id: "@camera", name: "Gen Camera", builtin: true }, ...apps].filter((a) => a.name.toLowerCase().includes(q));
+  grid.innerHTML = "";
+  if (!list.length) { grid.innerHTML = `<div class="empty">No apps match “${search.value}”</div>`; return; }
+  list.forEach((a, i) => {
+    const b = document.createElement("button");
+    b.className = "app press";
+    b.style.setProperty("--i", Math.min(i, 24));
+    const icon = document.createElement("div");
+    icon.className = "icon";
+    if (a.builtin) { icon.style.background = "linear-gradient(180deg,#4A78FF,#1236D0)"; icon.innerHTML = $(".dock-icon.accent").innerHTML; }
+    else if (a.icon) { const img = new Image(); img.src = `/api/icon/${encodeURIComponent(a.id)}`; img.alt = ""; img.onerror = () => { icon.textContent = a.name[0]; }; icon.appendChild(img); }
+    else icon.textContent = a.name[0];
+    const label = document.createElement("span");
+    label.textContent = a.name;
+    b.append(icon, label);
+    b.addEventListener("click", () => {
+      closeDrawer();
+      if (a.builtin) Gen.openCamera(); else launch(a.id, a.name);
+    });
+    grid.appendChild(b);
+  });
+}
+function openDrawer() {
+  if (!drawer.hidden) return;
+  drawer.hidden = false;
+  drawer.classList.remove("closing");
+  search.value = "";
+  renderGrid();
+  loadApps().then(renderGrid);
+  requestAnimationFrame(() => GenGlass.scan(drawer));
+}
+function closeDrawer() {
+  if (drawer.hidden) return;
+  if (!Gen.animate) { drawer.hidden = true; return; }
+  drawer.classList.add("closing");
+  setTimeout(() => { drawer.hidden = true; drawer.classList.remove("closing"); }, 260);
+}
+search.addEventListener("input", renderGrid);
+$("#drawer-hint").addEventListener("click", openDrawer);
+$("#drawer-close").addEventListener("click", closeDrawer);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { closeDrawer(); $("#power-menu").hidden = true; }
+});
+
+// Swipe up on home opens the drawer; swipe down at the top of the grid closes it.
+let startY = null, startTarget = null;
+document.addEventListener("pointerdown", (e) => { startY = e.clientY; startTarget = e.target; });
+document.addEventListener("pointerup", (e) => {
+  if (startY == null) return;
+  const dy = e.clientY - startY;
+  if ($("#home").classList.contains("active")) {
+    if (drawer.hidden && dy < -90 && !startTarget.closest("button")) openDrawer();
+    else if (!drawer.hidden && dy > 110 && grid.scrollTop <= 0) closeDrawer();
+  }
+  startY = null;
+});
+
+/* ---------------- power ---------------- */
+$("#power-btn").addEventListener("click", () => { $("#power-menu").hidden = false; GenGlass.scan($("#power-menu")); });
+$("#power-menu").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-power]");
+  if (!btn && e.target !== e.currentTarget) return;
+  $("#power-menu").hidden = true;
+  const action = btn?.dataset.power;
+  if (!action || action === "cancel") return;
+  try {
+    const r = await Gen.api("/api/power", { action });
+    if (!r.ok) Gen.toast("That only works on the Pi");
+  } catch (err) { Gen.toast(err.message); }
+});

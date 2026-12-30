@@ -1,0 +1,54 @@
+# Gen OS for Raspberry Pi
+
+A full-screen shell for Raspberry Pi OS, made for a Pi 5 with a touchscreen. It has a
+liquid-glass home screen, an app drawer that lists the Pi's apps, and Gen Camera with
+an HDR, Night Boost and color editor.
+
+It runs on top of Raspberry Pi OS. It doesn't replace it: a small Python server
+(standard library only) runs alongside Chromium in kiosk mode.
+
+## Install on the Pi
+
+You need Raspberry Pi OS **desktop** (Bookworm or later). Copy `GenOS-Pi.tar.gz` to the Pi,
+then:
+
+```bash
+tar xzf GenOS-Pi.tar.gz
+cd GenOS-Pi
+bash install.sh              # adds Gen OS to the app menu
+bash install.sh --autostart  # ...and opens it full screen at every login
+```
+
+Open it from the app menu, or run `genos`. To leave it, press the power button
+(top right) and choose **Exit Gen OS**.
+
+To remove it, run `bash uninstall.sh`. Photos stay in `~/Pictures/GenOS`.
+
+## What's in it
+
+| Part | Where |
+|---|---|
+| Home: clock, greeting, CPU/RAM/storage rings, dock, Performance Mode | `genos/web/app.js` |
+| Liquid glass refraction (SVG displacement, Chromium only) | `genos/web/glass.js` |
+| Gen Camera (any USB webcam) and sample photo | `genos/web/camera.js` |
+| Editor: Before/After, Auto HDR, AI Night Boost, Pro Color | `genos/web/editor.js`, `worker.js` |
+| Local API: apps, launch, stats, save photo, power | `genos/server.py` |
+
+The dock has Browser, Files, Terminal and Gen Camera. A Pi has no phone or SMS, so
+Phone and Messages are gone. The Browser, Files and Terminal buttons open whatever the
+Pi has installed: Chromium or Firefox, PCManFM, LXTerminal and so on.
+
+**Performance Mode** turns off animations and the glass refraction, keeping only
+a plain blur. Turn it on if the Pi feels slow.
+
+## Notes
+
+- The server listens on `localhost` only. API calls need a custom header and a
+  localhost Host header, so other websites and other machines can't launch apps.
+- The kiosk uses its own Chromium profile, where camera access is granted
+  automatically. Your normal Chromium profile is not affected.
+- The ribbon-cable Pi Camera Module is not a standard webcam to Chromium, so it may
+  not appear. USB webcams work.
+- There's no weather. It would need an online service and an API key, and this
+  project contains no keys.
+- To preview it on a PC, run `python genos/server.py` and open http://localhost:8765/.

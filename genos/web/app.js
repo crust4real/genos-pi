@@ -124,7 +124,6 @@ async function loadApps() {
     const data = await Gen.api("/api/apps");
     apps = data.apps; dock = data.dock;
   } catch { apps = []; dock = {}; }
-  $$(".dock-icon").forEach((b) => b.classList.toggle("missing", b.dataset.slot !== "camera" && !dock[b.dataset.slot]));
 }
 async function launch(id, name) {
   try {
@@ -137,18 +136,21 @@ async function launch(id, name) {
 loadApps();
 
 $$(".dock-icon").forEach((btn) => btn.addEventListener("click", () => {
-  const slot = btn.dataset.slot;
-  if (slot === "camera") return Gen.openCamera();
-  const id = dock[slot];
-  if (!id) return Gen.toast(`No ${btn.getAttribute("aria-label").toLowerCase()} app is installed`);
-  launch(id, btn.getAttribute("aria-label"));
+  const open = { camera: Gen.openCamera, browser: Gen.openBrowser, files: Gen.openFiles, terminal: Gen.openTerminal }[btn.dataset.slot];
+  open?.();
 }));
 
 /* ---------------- drawer ---------------- */
 const drawer = $("#drawer"), grid = $("#app-grid"), search = $("#search");
 function renderGrid() {
   const q = search.value.trim().toLowerCase();
-  const list = [{ id: "@camera", name: "Gen Camera", builtin: true }, ...apps].filter((a) => a.name.toLowerCase().includes(q));
+  const builtins = [
+    { name: "Gen Browser", slot: "browser", open: () => Gen.openBrowser() },
+    { name: "Gen Camera", slot: "camera", open: () => Gen.openCamera() },
+    { name: "Gen Files", slot: "files", open: () => Gen.openFiles() },
+    { name: "Gen Terminal", slot: "terminal", open: () => Gen.openTerminal() },
+  ].map((b) => ({ ...b, builtin: true }));
+  const list = [...builtins, ...apps].filter((a) => a.name.toLowerCase().includes(q));
   grid.innerHTML = "";
   if (!list.length) { grid.innerHTML = `<div class="empty">No apps match “${search.value}”</div>`; return; }
   list.forEach((a, i) => {
@@ -157,7 +159,7 @@ function renderGrid() {
     b.style.setProperty("--i", Math.min(i, 24));
     const icon = document.createElement("div");
     icon.className = "icon";
-    if (a.builtin) { icon.style.background = "linear-gradient(180deg,#4A78FF,#1236D0)"; icon.innerHTML = $(".dock-icon.accent").innerHTML; }
+    if (a.builtin) { icon.classList.add("builtin"); icon.innerHTML = $(`.dock-icon[data-slot="${a.slot}"]`).innerHTML; }
     else if (a.icon) { const img = new Image(); img.src = `/api/icon/${encodeURIComponent(a.id)}`; img.alt = ""; img.onerror = () => { icon.textContent = a.name[0]; }; icon.appendChild(img); }
     else icon.textContent = a.name[0];
     const label = document.createElement("span");
@@ -165,7 +167,7 @@ function renderGrid() {
     b.append(icon, label);
     b.addEventListener("click", () => {
       closeDrawer();
-      if (a.builtin) Gen.openCamera(); else launch(a.id, a.name);
+      if (a.builtin) a.open(); else launch(a.id, a.name);
     });
     grid.appendChild(b);
   });

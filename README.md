@@ -33,11 +33,22 @@ To remove it, run `bash uninstall.sh`. Photos stay in `~/Pictures/GenOS`.
 | Liquid glass refraction (SVG displacement, Chromium only) | `genos/web/glass.js` |
 | Gen Camera (any USB webcam) and sample photo | `genos/web/camera.js` |
 | Editor: Before/After, Auto HDR, AI Night Boost, Pro Color | `genos/web/editor.js`, `worker.js` |
-| Local API: apps, launch, stats, save photo, power | `genos/server.py` |
+| Gen Browser, Gen Files, Gen Terminal | `genos/web/apps.js` |
+| Local API: apps, launch, stats, photos, power, files, terminal | `genos/server.py`, `files_api.py`, `terminal.py` |
 
-The dock has Browser, Files, Terminal and Gen Camera. A Pi has no phone or SMS, so
-Phone and Messages are gone. The Browser, Files and Terminal buttons open whatever the
-Pi has installed: Chromium or Firefox, PCManFM, LXTerminal and so on.
+The dock has four built-in Gen apps. A Pi has no phone or SMS, so Phone and Messages
+are gone.
+
+- **Gen Browser:** a start page with search (DuckDuckGo), shortcuts and recent sites.
+  Pages open in a separate Chromium window, because most sites refuse to load inside
+  another page.
+- **Gen Files:** browse your home folder, preview photos and text, make folders,
+  rename, and Move to Trash (recoverable). Other files open in the Pi's own app.
+- **Gen Terminal:** a real shell on the Pi, including sudo with a hidden password.
+  Full-screen programs such as nano or htop need the desktop terminal from the
+  app drawer.
+
+The app drawer also lists every app installed on the Pi.
 
 **Performance Mode** turns off animations and the glass refraction, keeping only
 a plain blur. Turn it on if the Pi feels slow.

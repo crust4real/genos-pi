@@ -139,11 +139,93 @@
   </div>
 </section>
 
+<!-- ============ GEN BROWSER ============ -->
+<section id="browser" class="view">
+  <header class="cam-top">
+    <button class="glass round press back-home" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+    <span class="cam-title">Browser</span>
+  </header>
+  <div class="br-body">
+    <div class="br-logo enter" style="--i:0">Gen<span>.</span></div>
+    <form id="br-form" class="glass br-search enter" style="--i:1" autocomplete="off">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <input id="br-input" type="text" placeholder="Search or type a web address" spellcheck="false" enterkeyhint="go">
+      <button class="pill-btn press" type="submit">Go</button>
+    </form>
+    <div id="br-tiles" class="br-tiles enter" style="--i:2"></div>
+    <div class="br-recent-wrap enter" style="--i:3"><h3>Recent</h3><div id="br-recent" class="br-recent"></div></div>
+    <p class="br-note">Pages open in a separate browser window. Close it to come back here.</p>
+  </div>
+</section>
+
+<!-- ============ GEN FILES ============ -->
+<section id="files" class="view">
+  <header class="cam-top">
+    <button class="glass round press back-home" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+    <div id="fx-crumbs" class="fx-crumbs"></div>
+    <button id="fx-up" class="glass round press" aria-label="Up one folder"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+    <button id="fx-new" class="glass round press" aria-label="New folder"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10v6M9 13h6"/></svg></button>
+    <button id="fx-hidden" class="glass round press" aria-label="Show hidden files" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  </header>
+  <div class="fx-places">
+    <button class="fx-place press" data-place="">Home</button>
+    <button class="fx-place press" data-place="Desktop">Desktop</button>
+    <button class="fx-place press" data-place="Documents">Documents</button>
+    <button class="fx-place press" data-place="Downloads">Downloads</button>
+    <button class="fx-place press" data-place="Pictures">Pictures</button>
+    <button class="fx-place press" data-place="Pictures/GenOS">Gen Camera</button>
+  </div>
+  <div class="glass fx-panel"><div id="fx-list" class="fx-list"></div></div>
+  <div id="fx-status" class="fx-status"></div>
+  <div id="fx-preview" class="sheet-backdrop fx-preview" hidden>
+    <div class="glass fx-preview-card">
+      <div class="fx-preview-head"><b id="fx-preview-name"></b><button id="fx-preview-close" class="glass round press" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div id="fx-preview-body" class="fx-preview-body"></div>
+    </div>
+  </div>
+  <div id="fx-menu" class="sheet-backdrop" hidden>
+    <div class="glass power-sheet">
+      <div id="fx-menu-name" class="sheet-title"></div>
+      <button class="sheet-btn press" data-fx="open">Open</button>
+      <button class="sheet-btn press" data-fx="rename">Rename</button>
+      <button class="sheet-btn danger press" data-fx="trash">Move to Trash</button>
+      <button class="sheet-btn ghost press" data-fx="cancel">Cancel</button>
+    </div>
+  </div>
+  <div id="fx-ask" class="sheet-backdrop" hidden>
+    <form id="fx-ask-form" class="glass power-sheet">
+      <div id="fx-ask-title" class="sheet-title"></div>
+      <input id="fx-ask-input" class="sheet-input" spellcheck="false">
+      <button class="sheet-btn press" type="submit">OK</button>
+      <button class="sheet-btn ghost press" type="button" id="fx-ask-cancel">Cancel</button>
+    </form>
+  </div>
+</section>
+
+<!-- ============ GEN TERMINAL ============ -->
+<section id="terminal" class="view">
+  <header class="cam-top">
+    <button class="glass round press back-home" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+    <span class="cam-title">Terminal</span>
+    <button id="tm-new" class="glass chip press">New</button>
+  </header>
+  <div class="glass tm-panel">
+    <pre id="tm-out" class="tm-out"></pre>
+  </div>
+  <form id="tm-form" class="tm-input-row" autocomplete="off">
+    <input id="tm-input" class="tm-input" placeholder="Type a command" spellcheck="false" autocapitalize="off" enterkeyhint="send">
+    <button type="button" class="tm-key press" data-key="up">↑</button>
+    <button type="button" class="tm-key press" data-key="ctrlc">Ctrl C</button>
+    <button type="submit" class="pill-btn press">Run</button>
+  </form>
+</section>
+
 <div id="toast" class="glass toast" role="status"></div>
 
 <script src="glass.js"></script>
 <script src="app.js"></script>
 <script src="camera.js"></script>
 <script src="editor.js"></script>
+<script src="apps.js"></script>
 </body>
 </html>

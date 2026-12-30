@@ -19,7 +19,10 @@ import subprocess
 import sys
 import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
+
+import files_api
+import terminal
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 HOME = os.path.expanduser("~")
@@ -279,6 +282,20 @@ def power(action):
     return False
 
 
+# ---------------------------------------------------------------- browser
+
+def browse(url):
+    """Open a web page in the Pi's normal browser (a separate window)."""
+    if not url.startswith(("http://", "https://")) or any(c in url for c in "\r\n\x00"):
+        return False
+    if IS_LINUX and shutil.which("xdg-open"):
+        subprocess.Popen(["xdg-open", url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+        return True
+    import webbrowser
+    return webbrowser.open(url)
+
+
 # ---------------------------------------------------------------- http
 
 class Handler(SimpleHTTPRequestHandler):
@@ -333,6 +350,29 @@ class Handler(SimpleHTTPRequestHandler):
                 items.sort(key=lambda a: a["name"].lower())
                 dock = {slot: next((c for c in cands if c in apps), None) for slot, cands in DOCK_CANDIDATES.items()}
                 return self._json({"apps": items, "dock": dock})
+            query = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+            try:
+                if path == "/api/files":
+                    return self._json(files_api.listing(query.get("path", ""), query.get("hidden") == "1"))
+                if path == "/api/file":
+                    data, ctype = files_api.read_file(query.get("path", ""))
+                    self.send_response(200)
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
+            except files_api.Outside:
+                return self._json({"ok": False, "message": "Only your home folder is available"}, 403)
+            except (OSError, FileNotFoundError):
+                return self._json({"ok": False, "message": "Not found"}, 404)
+            if path == "/api/term/read":
+                sess = terminal.get(query.get("id", ""))
+                if not sess:
+                    return self._json({"ok": False, "alive": False, "message": "Session ended"}, 404)
+                data, offset, alive = sess.read(int(query.get("offset", "0") or 0))
+                return self._json({"ok": True, "data": data.decode("utf-8", "replace"), "offset": offset, "alive": alive})
             return self.send_error(404)
         return super().do_GET()
 
@@ -369,12 +409,43 @@ class Handler(SimpleHTTPRequestHandler):
             with open(os.path.join(PHOTO_DIR, name), "wb") as fh:
                 fh.write(data)
             return self._json({"ok": True, "file": f"Pictures/GenOS/{name}"})
-        body = json.loads(self.rfile.read(length) or b"{}") if 0 < length < 4096 else {}
+        body = json.loads(self.rfile.read(length) or b"{}") if 0 < length < 65536 else {}
         if path == "/api/launch":
             ok, msg = launch(str(body.get("id", "")))
             return self._json({"ok": ok, "message": msg}, 200 if ok else 400)
         if path == "/api/power":
             return self._json({"ok": power(str(body.get("action", "")))})
+        if path == "/api/browse":
+            return self._json({"ok": browse(str(body.get("url", "")))})
+        if path.startswith("/api/term/"):
+            if path == "/api/term/start":
+                try:
+                    return self._json({"ok": True, "id": terminal.start()})
+                except OSError as exc:
+                    return self._json({"ok": False, "message": str(exc)}, 500)
+            sess = terminal.get(str(body.get("id", "")))
+            if path == "/api/term/close":
+                terminal.close(str(body.get("id", "")))
+                return self._json({"ok": True})
+            if not sess or not sess.alive:
+                return self._json({"ok": False, "message": "Session ended"}, 404)
+            if path == "/api/term/write":
+                sess.write(str(body.get("data", "")).encode())
+                return self._json({"ok": True})
+        try:
+            rel = str(body.get("path", ""))
+            if path == "/api/open":
+                return self._json({"ok": files_api.open_file(rel)})
+            if path == "/api/files/mkdir":
+                return self._json({"ok": files_api.make_folder(rel, str(body.get("name", "")))})
+            if path == "/api/files/rename":
+                return self._json({"ok": files_api.rename(rel, str(body.get("name", "")))})
+            if path == "/api/files/trash":
+                return self._json({"ok": files_api.trash(rel)})
+        except files_api.Outside:
+            return self._json({"ok": False, "message": "Only your home folder is available"}, 403)
+        except (OSError, ValueError) as exc:
+            return self._json({"ok": False, "message": str(exc)}, 400)
         return self.send_error(404)
 
 

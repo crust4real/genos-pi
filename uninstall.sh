@@ -4,6 +4,8 @@ set -u
 systemctl --user disable --now genos.service 2>/dev/null
 pkill -f "$HOME/.config/genos/kiosk" 2>/dev/null
 pkill -f "$HOME/.local/share/genos/server.py" 2>/dev/null
+# Take Gen OS's lines back out of the window settings (labwc).
+[ -f "$HOME/.local/share/genos/labwc_setup.py" ] && python3 "$HOME/.local/share/genos/labwc_setup.py" remove
 rm -rf "$HOME/.local/share/genos" "$HOME/.config/genos" \
        "$HOME/.local/bin/genos" "$HOME/.config/systemd/user/genos.service" \
        "$HOME/.local/share/applications/genos.desktop" "$HOME/.config/autostart/genos.desktop" \

@@ -17,6 +17,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
@@ -27,6 +28,7 @@ import settings_api
 import terminal
 import update_api
 import web_api
+import windows
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 HOME = os.path.expanduser("~")
@@ -162,15 +164,81 @@ def _command_for(entry):
     return parts
 
 
+def _android_window(entry):
+    """For an Android app (Waydroid), the app_id pattern of its window."""
+    try:
+        parts = shlex.split(entry["exec"])
+    except ValueError:
+        return None
+    if not parts or os.path.basename(parts[0]) != "waydroid":
+        return None
+    if parts[1:3] == ["app", "launch"] and len(parts) > 3:
+        return "waydroid." + glob.escape(parts[3])   # one window per app, named after it
+    return "waydroid*"                               # full Android screen, intents
+
+
+# Android apps being opened and not showing a window yet: pattern -> (give up
+# at, token). A repeat tap meanwhile waits for that launch instead of
+# starting the app a second time (Waydroid would add an empty window).
+_opening = {}
+_opening_lock = threading.Lock()
+OPENING_MAX = 250.0
+
+
+def _release(pattern, token):
+    with _opening_lock:
+        if _opening.get(pattern) is token:
+            del _opening[pattern]
+
+
+def _bring_forward_new(pattern, watch, token):
+    """Waydroid doesn't always put a new Android window in front of the
+    fullscreen launcher. Wait for the app's new window (up to 4 minutes, as
+    Android may still be starting), let it finish opening (a splash window
+    comes first), then bring it forward."""
+    def run():
+        try:
+            watch.bring_forward_new(pattern, on_seen=lambda: _release(pattern, token))
+        finally:
+            _release(pattern, token)
+    threading.Thread(target=run, name="genos-bring-forward", daemon=True).start()
+
+
 def launch(app_id):
     entry = load_apps().get(app_id)
     if not entry:
         return False, "Unknown app"
-    if shutil.which("gtk-launch"):
-        cmd = ["gtk-launch", app_id]
-    else:
-        cmd = _command_for(entry)
+    android = _android_window(entry) if IS_LINUX else None
+    # An Android app that already has a window is still running (closing its
+    # window ends it). Show that window: launching it again would only make
+    # Waydroid add an empty window on top of the real one.
+    if android and not android.endswith("*") and windows.bring_forward(android):
+        session.opened(entry["name"])
+        return True, entry["name"]
+    try:
+        cmd = ["gtk-launch", app_id] if shutil.which("gtk-launch") else _command_for(entry)
+    except ValueError:
+        return False, "This app's menu entry is broken (its Exec line doesn't parse)"
+    if not cmd:
+        return False, "This app's menu entry is broken (its Exec line has no command)"
+    token = watch = None
+    if android:
+        with _opening_lock:
+            held = _opening.get(android)
+            if held and held[0] > time.monotonic():
+                return True, entry["name"]       # still opening from the last tap
+            token = (time.monotonic() + OPENING_MAX, object())
+            _opening[android] = token
+        watch = windows.watch()                  # the windows open before the launch
+        if watch is None:
+            _release(android, token)
     ok, msg = session.spawn(cmd, label=entry["name"])
+    if watch:
+        if ok:
+            _bring_forward_new(android, watch, token)
+        else:
+            watch.close()
+            _release(android, token)
     return ok, entry["name"] if ok else msg
 
 

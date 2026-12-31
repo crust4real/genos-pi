@@ -62,6 +62,11 @@ Icon=$APP_DIR/web/icon.svg
 Categories=Utility;
 EOF
 
+# Title bars with a close button on Android (Waydroid) windows, and finger-sized
+# title bar buttons, so a touchscreen can always get back to Gen OS.
+say "Setting up touch-friendly window title bars"
+python3 "$APP_DIR/labwc_setup.py" apply || say "Couldn't change the window settings; Gen OS works without them"
+
 mkdir -p "$HOME/.config/autostart"
 if [ "$AUTOSTART" = 1 ]; then
   cp "$HOME/.local/share/applications/genos.desktop" "$HOME/.config/autostart/genos.desktop"

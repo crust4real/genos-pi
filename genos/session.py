@@ -116,9 +116,15 @@ def spawn(cmd, wait=1.2, label=None):
             return False, message
         time.sleep(0.1)
     # Exited cleanly, or still running: a window is opening.
-    if _failure and _failure[0] == label:
-        _failure = None  # the same app works now
+    opened(label)
     return True, ""
+
+
+def opened(label):
+    """The app opened fine (or its open window was shown): forget its failure."""
+    global _failure
+    if _failure and _failure[0] == label:
+        _failure = None
 
 
 def _telling_line(path, offset):

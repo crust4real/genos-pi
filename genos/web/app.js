@@ -13,6 +13,7 @@ const Gen = (window.Gen = {
     let res;
     try { res = await fetch(path, opts); }
     catch { Gen.serviceDown(); throw new Error("the Gen OS service isn't running"); }
+    Gen.serviceUp();
     const data = await res.json().catch(() => ({}));
     if (res.status === 404 && !data.message) { Gen.serviceDown(true); throw new Error("the Gen OS service is out of date"); }
     if (!res.ok) throw new Error(data.message || data.error || res.statusText);
@@ -37,7 +38,14 @@ const Gen = (window.Gen = {
     b.querySelector("span").textContent = outdated
       ? "Gen OS was updated but its background service is still the old version."
       : "Gen OS's background service isn't running.";
+    b.dataset.why = outdated ? "outdated" : "down";
     b.hidden = false;
+  },
+  // The service answered again (it restarts for a moment when Gen OS is
+  // reinstalled): a "not running" banner is out of date. An "old version" one stays.
+  serviceUp() {
+    const b = $("#service-banner");
+    if (!b.hidden && b.dataset.why === "down") b.hidden = true;
   },
 });
 

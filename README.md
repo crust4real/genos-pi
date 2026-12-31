@@ -43,6 +43,7 @@ To remove it, run `bash uninstall.sh`. Photos stay in `~/Pictures/GenOS`.
 | Drag to scroll on touchscreens that send mouse events | `genos/web/touchscroll.js` |
 | Web search and reader view | `genos/web_api.py` |
 | Automatic updates from GitHub | `genos/update_api.py` |
+| Bring Android windows to the front, touch-sized title bars | `genos/windows.py`, `labwc_setup.py` |
 | Local API: apps, launch, stats, photos, power, files, terminal | `genos/server.py`, `files_api.py`, `terminal.py` |
 
 The dock has four built-in Gen apps. A Pi has no phone or SMS, so Phone and Messages
@@ -69,6 +70,27 @@ are gone.
   mouse (the Raspberry Pi OS default for many screens).
 
 The app drawer also lists every app installed on the Pi.
+
+**Android apps** (if you've installed [Waydroid](https://docs.waydro.id/)): they show up
+in the app drawer too, and open as their own windows over Gen OS.
+
+- To get back to Gen OS, tap **×** on the window's title bar, or press Android's back
+  button until the app closes. If part of Gen OS still shows around the window,
+  tapping it brings Gen OS forward too; the app keeps running behind it.
+- Tap the app in Gen OS again and its window comes back to the front, even if it was
+  behind Gen OS or minimized.
+- On labwc (Raspberry Pi OS's desktop) the installer gives Android windows that title
+  bar and makes all title bar buttons finger-sized, by adding a block marked
+  `genos:begin` / `genos:end` to `~/.config/labwc/rc.xml` and
+  `~/.config/labwc/themerc-override`. `uninstall.sh` takes those blocks out again.
+  - The marked blocks belong to Gen OS and are rewritten on every update: make your
+    own changes outside them.
+  - If rc.xml has a window rule of your own for Waydroid, Gen OS's block is taken out
+    and stays out. Button sizes count as yours when they're set in
+    themerc-override (outside the block); the theme's own files aren't checked.
+  - Delete a block and updates won't add it back. To get the blocks back, delete
+    `~/.config/genos/labwc-setup.json` and run `install.sh` again.
+  - On other desktops this step is skipped.
 
 ## If something doesn't work
 

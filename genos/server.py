@@ -419,6 +419,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json({"ok": True, "version": settings_api.VERSION})
             if path == "/api/settings":
                 return self._json(settings_api.info())
+            if path == "/api/settings/touch":
+                return self._json(settings_api.touch())
             if path == "/api/wifi":
                 return self._json(settings_api.wifi_list())
             if path == "/api/diagnostics":

@@ -8,6 +8,7 @@ import sys
 import time
 
 import files_api
+import labwc_setup
 import session
 import terminal
 
@@ -174,6 +175,15 @@ def set_autostart(on):
     return True, ""
 
 
+# ---------------------------------------------------------------- touch
+
+def touch():
+    """Whether the touchscreen sends real touch or works like a mouse (labwc)."""
+    if not IS_LINUX:
+        return {"available": False, "real": False, "notice": False}
+    return labwc_setup.touch_status()
+
+
 # ---------------------------------------------------------------- about
 
 def _os_name():
@@ -201,6 +211,7 @@ def info():
     return {
         "version": VERSION, "os": _os_name(), "uptime": _uptime(),
         "autostart": autostart_on(), "volume": volume(), "brightness": brightness(),
+        "touch": touch(),
         "wifi": shutil.which("nmcli") is not None, "stats": stats(),
     }
 
@@ -236,6 +247,10 @@ def diagnostics():
         "gio" if shutil.which("gio") else "no Trash tool: Move to Trash won't work")
     add("Sound control", volume()["available"] or not IS_LINUX, "wpctl/amixer" if volume()["available"] else "no wpctl or amixer")
     add("Wi-Fi control", shutil.which("nmcli") or not IS_LINUX, "nmcli" if shutil.which("nmcli") else "NetworkManager not found")
+    t = touch()
+    if t["available"]:
+        add("Touch screen", True, "real touch" if t["real"] else
+            "works like a mouse, so a swipe selects text in apps: Settings > Keyboard & touch")
     last = session.last_failure()
     if last:
         add("Last app error", False, last)
@@ -250,6 +265,12 @@ def handle(path, body):
             return set_brightness(body.get("level", 100))
         if path == "/api/settings/autostart":
             return set_autostart(bool(body.get("on")))
+        if path == "/api/settings/touch":
+            if not IS_LINUX:
+                return False, "That only works on the Pi"
+            return labwc_setup.set_touch_mode(bool(body.get("real")))
+        if path == "/api/settings/touch-notice":
+            return labwc_setup.touch_notice_seen() if IS_LINUX else (True, "")
         if path == "/api/wifi/radio":
             return wifi_radio(bool(body.get("on")))
         if path == "/api/wifi/connect":

@@ -62,9 +62,10 @@ Icon=$APP_DIR/web/icon.svg
 Categories=Utility;
 EOF
 
-# Title bars with a close button on Android (Waydroid) windows, and finger-sized
-# title bar buttons, so a touchscreen can always get back to Gen OS.
-say "Setting up touch-friendly window title bars"
+# Real touch instead of mouse emulation for a touchscreen Gen OS hasn't set
+# before (so a swipe scrolls in every app), title bars with a close button on
+# Android (Waydroid) windows, and finger-sized title bar buttons.
+say "Setting up touch: real touch for apps, title bars for Android windows"
 python3 "$APP_DIR/labwc_setup.py" apply || say "Couldn't change the window settings; Gen OS works without them"
 
 mkdir -p "$HOME/.config/autostart"

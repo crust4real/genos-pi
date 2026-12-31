@@ -40,4 +40,5 @@ exec "$BROWSER" \
   --disable-session-crashed-bubble --disable-features=Translate \
   --password-store=basic \
   --use-fake-ui-for-media-stream \
-  --overscroll-history-navigation=0
+  --overscroll-history-navigation=0 \
+  --disable-pinch

@@ -13,7 +13,7 @@
 }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
-  font-family: "Inter", "Roboto", "Noto Sans", system-ui, sans-serif; user-select: none; touch-action: manipulation; }
+  font-family: "Inter", "Roboto", "Noto Sans", system-ui, sans-serif; user-select: none; touch-action: pan-x pan-y; }
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
 svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 [hidden] { display: none !important; }
@@ -44,7 +44,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 body.perf .glass { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 body.drag-scrolling, body.drag-scrolling * { user-select: none !important; }
 body.drag-scrolling .press:active { transform: none; }
-img { -webkit-user-drag: none; }
+img, a { -webkit-user-drag: none; }
 
 /* ---------------- motion ---------------- */
 .press { transition: transform .45s var(--spring), background-color .3s; }

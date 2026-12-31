@@ -1,11 +1,12 @@
-// Drag to scroll. Many Pi touchscreens are set up to send mouse events instead
-// of touch (labwc's mouseEmulation), and Chromium never scrolls on a mouse drag,
-// so lists like Settings, the app drawer and Files couldn't be scrolled with a
-// finger. This turns a drag on a scrollable area into scrolling, with a little
+// Drag to scroll. A Pi touchscreen left in labwc's mouseEmulation sends mouse
+// events instead of touch, and Chromium never scrolls on a mouse drag, so lists
+// like Settings, the app drawer and Files couldn't be scrolled with a finger.
+// This turns a drag on a scrollable area into scrolling, with a little
 // momentum. It follows mouse events, not pointer events: on the Pi, Chromium
 // reports such a drag's press and release as a mouse but the moves in between
-// as a pen with another pointer id. Real touch drags send no mouse moves, so
-// they are left to Chromium's own scrolling.
+// as a pen with another pointer id. Real touch drags (what Gen OS's installer
+// sets up) send no mouse moves, so they are left to Chromium's own scrolling,
+// except on a slider: see the touch handlers at the end.
 (function () {
   // Places that keep a press for themselves: text boxes, pickers, the keyboard.
   const SKIP = "textarea, select, [contenteditable=''], [contenteditable='true'], .osk, .compare, [data-no-drag]";
@@ -148,8 +149,12 @@
       if (d.range.value !== d.rangeStart) d.range.dispatchEvent(new Event("change", { bubbles: true }));
     }
     if (!d.moving || d.sliding) return;
-    // Momentum from the last ~100 ms of movement.
-    const recent = d.samples.filter((s) => e.timeStamp - s.t < 100);
+    glideFrom(d, e.timeStamp);
+  }
+
+  // Momentum from the last ~100 ms of movement.
+  function glideFrom(d, now0) {
+    const recent = d.samples.filter((s) => now0 - s.t < 100);
     if (recent.length < 2) return;
     const a = recent[0], b = recent[recent.length - 1], dt = Math.max(1, b.t - a.t);
     // px per ms, capped: touch-to-mouse conversion can report a jump as a huge speed.
@@ -175,4 +180,67 @@
   window.addEventListener("click", (e) => {
     if (swallowClick) { e.preventDefault(); e.stopPropagation(); swallowClick = false; }
   }, true);
+
+  // When a list last scrolled (Chromium's own fling, or a glide of ours), so
+  // a finger that lands to stop a moving list isn't taken as a tap.
+  let lastScroll = { el: null, t: -Infinity }, stopTouch = false;
+  document.addEventListener("scroll", (e) => { lastScroll = { el: e.target, t: e.timeStamp }; }, { capture: true, passive: true });
+  document.addEventListener("touchstart", (e) => {
+    const gliding = glide !== 0 && !!glideEl && glideEl.contains(e.target);
+    stopTouch = gliding || (!!lastScroll.el?.contains?.(e.target) && e.timeStamp - lastScroll.t < 100);
+    // A finger on a gliding list catches it. (A tap's mousedown would too, but
+    // a hold or a drag sends none.)
+    if (gliding) stopGlide();
+  }, { capture: true, passive: true });
+
+  // Real touch on a slider. Chromium's own slider jumps to the finger the
+  // moment it lands, so starting to scroll Settings on Volume would change the
+  // volume. Take the touch instead: along the slider moves it, across scrolls
+  // the list, a tap sets it where it was tapped (unless it only stopped a
+  // moving list). The listeners sit on the sliders themselves, as a touch's
+  // events all go to where it started: on the document they would make every
+  // touch in Gen OS wait for this page before Chromium could scroll.
+  let slide = null;
+  const changed = (d) => { if (d.range.value !== d.rangeStart) d.range.dispatchEvent(new Event("change", { bubbles: true })); };
+  for (const range of document.querySelectorAll("input[type=range]")) {
+    range.addEventListener("touchstart", (e) => {
+      slide = null;
+      if (e.touches.length !== 1 || range.disabled) return;
+      e.preventDefault();                       // no slider jump, no tap, no long press
+      const t = e.touches[0], sc = scrollerFor(range);
+      slide = { range, rangeStart: range.value, x0: t.clientX, y0: t.clientY, el: sc && sc.el, stopOnly: stopTouch,
+        x: false, y: !!(sc && sc.y), top: sc ? sc.el.scrollTop : 0, moving: false, sliding: false, samples: [] };
+    }, { passive: false });
+    range.addEventListener("touchmove", (e) => {
+      if (!slide) return;
+      const t = [...e.touches][0];
+      if (!t) return;
+      const dx = t.clientX - slide.x0, dy = t.clientY - slide.y0;
+      if (!slide.moving) {
+        const ax = Math.abs(dx), ay = Math.abs(dy);
+        if (ax >= START && ax > ay) slide.sliding = true;
+        else if (ay < START) return;
+        slide.moving = true;
+      }
+      e.preventDefault();
+      if (slide.sliding) { setRange(slide.range, t.clientX); return; }
+      if (!slide.el || !slide.y) return;
+      slide.el.scrollTop = slide.top - dy;
+      slide.samples.push({ t: e.timeStamp, x: t.clientX, y: t.clientY });
+      if (slide.samples.length > 6) slide.samples.shift();
+    }, { passive: false });
+    range.addEventListener("touchend", (e) => {
+      const d = slide;
+      if (!d || e.touches.length) return;
+      slide = null;
+      const t = e.changedTouches[0];
+      if (!d.moving && !d.stopOnly && t) setRange(d.range, t.clientX);
+      changed(d);
+      if (d.moving && !d.sliding && d.el) glideFrom(d, e.timeStamp);
+    }, { passive: true });
+    range.addEventListener("touchcancel", () => {
+      if (slide) changed(slide);
+      slide = null;
+    }, { passive: true });
+  }
 })();

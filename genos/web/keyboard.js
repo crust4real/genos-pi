@@ -1,8 +1,11 @@
 // Gen Keyboard: an on-screen keyboard for touchscreens with no keyboard attached.
-// Mode (Settings > Keyboard): "auto" shows it for text boxes until a real key is
+// Mode (Settings > Keyboard & touch): "auto" shows it for text boxes until a real key is
 // pressed, "always" for any focus, "off" never (use a real keyboard or the Pi's own).
-// Auto can't wait for a finger: many Pi touchscreens are set up to send mouse
-// events (labwc's mouseEmulation), so a tap looks exactly like a mouse click.
+// Auto can't wait for a finger: a touchscreen left in labwc's mouseEmulation
+// sends mouse events, so a tap there looks exactly like a mouse click.
+// With real touch (what Gen OS's installer sets up), a key is typed on
+// pointerdown and the touch is consumed, so lifting the finger after ⌄ or ⏎
+// (which hide the keyboard) can't tap whatever was underneath.
 (function () {
   const LAYOUTS = {
     abc: [
@@ -111,8 +114,16 @@
   }
 
   let repeat = null;
+  // Real touch: no click, long press or two-finger tap may come out of a key
+  // press (each would land on the page once the keyboard hides, or open
+  // Chromium's menu while ⌫ repeats). Pointer events still come, and type.
+  kb.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+  kb.addEventListener("contextmenu", (e) => e.preventDefault());
   kb.addEventListener("pointerdown", (e) => {
     e.preventDefault(); // keep focus in the text box
+    // A finger is held by the key it landed on; let it go, so sliding off the
+    // keyboard ends a ⌫ repeat as it does with a mouse.
+    if (e.pointerType === "touch" && e.target.hasPointerCapture?.(e.pointerId)) e.target.releasePointerCapture(e.pointerId);
     const key = e.target.closest(".osk-key");
     if (!key || !target) return;
     key.classList.add("down");

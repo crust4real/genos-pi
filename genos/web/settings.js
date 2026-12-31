@@ -90,6 +90,18 @@
   function markKb() { $$("#st-kb button").forEach((b) => b.classList.toggle("on", b.dataset.v === GenKeyboard.mode())); }
   $$("#st-kb button").forEach((b) => b.addEventListener("click", () => { GenKeyboard.setMode(b.dataset.v); markKb(); }));
 
+  /* ---------- touch ---------- */
+  $("#st-touch").addEventListener("change", async (e) => {
+    const sw = e.target, real = sw.checked;
+    sw.disabled = true;                      // one change at a time
+    try {
+      const r = await Gen.api("/api/settings/touch", { real });
+      if (r.ok === false) { sw.checked = !real; Gen.toast(r.message || "Couldn't change touch"); }
+      else Gen.toast(r.message || (real ? "Real touch on" : "Touch works like a mouse"));
+    } catch (err) { sw.checked = !real; Gen.toast(err.message); }
+    finally { sw.disabled = false; }
+  });
+
   /* ---------- system ---------- */
   $("#st-autostart").addEventListener("change", async (e) => {
     try { await Gen.api("/api/settings/autostart", { on: e.target.checked }); Gen.toast(e.target.checked ? "Gen OS will open at login" : "Gen OS won't open at login"); }
@@ -186,6 +198,9 @@
     try {
       info = await Gen.api("/api/settings");
       $("#st-autostart").checked = info.autostart;
+      const t = info.touch || {};
+      $("#st-touch-row").hidden = !t.available;
+      $("#st-touch").checked = !!t.real;
       const v = info.volume;
       $("#st-sound").hidden = false;
       if (v.available) { $("#st-vol").value = v.level; $("#st-mute").checked = v.muted; $("#st-vol").disabled = $("#st-mute").disabled = false; }

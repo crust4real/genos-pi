@@ -19,12 +19,12 @@ const Gen = (window.Gen = {
     if (!res.ok) throw new Error(data.message || data.error || res.statusText);
     return data;
   },
-  toast(msg) {
+  toast(msg, ms = 2600) {
     const t = $("#toast");
     t.textContent = msg;
     t.classList.add("show");
     clearTimeout(t._h);
-    t._h = setTimeout(() => t.classList.remove("show"), 2600);
+    t._h = setTimeout(() => t.classList.remove("show"), ms);
   },
   show(viewId) {
     $$(".view").forEach((v) => v.classList.toggle("active", v.id === viewId));
@@ -87,6 +87,16 @@ async function autoUpdate() {
 }
 setTimeout(autoUpdate, 15000);
 setInterval(autoUpdate, 6 * 60 * 60 * 1000);
+
+// Once the installer (a new install or an update) has switched the touchscreen
+// to real touch, say so once, and where to switch it back.
+setTimeout(async () => {
+  try {
+    if (!(await Gen.api("/api/settings/touch")).notice) return;
+    Gen.toast("Touch now scrolls in every app. To switch back: Settings → Keyboard & touch", 8000);
+    await Gen.api("/api/settings/touch-notice", {});
+  } catch { /* older service or offline: nothing to say */ }
+}, 3000);
 
 /* ---------------- Performance Mode ---------------- */
 function setPerf(on) {
@@ -276,16 +286,39 @@ document.addEventListener("keydown", (e) => {
 // Swipe up on home opens the drawer; swipe down at the top of the grid closes it.
 // The grid's position is taken when the finger lands, so scrolling back up to the
 // top in one drag doesn't also close the drawer.
+// A real touch is followed with touch events: once Chromium starts scrolling
+// for the finger it cancels the pointer, so no pointerup would come.
 let startY = null, startTarget = null, startGridTop = 0;
-document.addEventListener("pointerdown", (e) => { startY = e.clientY; startTarget = e.target; startGridTop = grid.scrollTop; });
-document.addEventListener("pointerup", (e) => {
+function swipeStart(y, target) { startY = y; startTarget = target; startGridTop = grid.scrollTop; }
+function swipeEnd(y) {
   if (startY == null) return;
-  const dy = e.clientY - startY;
+  const dy = y - startY;
   if ($("#home").classList.contains("active")) {
     if (drawer.hidden && dy < -90 && !startTarget.closest("button")) openDrawer();
     else if (!drawer.hidden && dy > 110 && startGridTop <= 0) closeDrawer();
   }
   startY = null;
+}
+document.addEventListener("pointerdown", (e) => { if (e.pointerType !== "touch") swipeStart(e.clientY, e.target); });
+document.addEventListener("pointerup", (e) => { if (e.pointerType !== "touch") swipeEnd(e.clientY); });
+document.addEventListener("touchstart", (e) => {
+  if (e.touches.length === 1) swipeStart(e.touches[0].clientY, e.target);
+  else startY = null;                    // two fingers: not a swipe
+}, { passive: true });
+document.addEventListener("touchend", (e) => {
+  if (e.touches.length === 0 && e.changedTouches.length) swipeEnd(e.changedTouches[0].clientY);
+}, { passive: true });
+document.addEventListener("touchcancel", () => { startY = null; }, { passive: true });
+
+// A long press (or a two-finger tap) asks for Chromium's page menu, which has
+// nothing for Gen OS; keep it only for text boxes and selectable text. Links
+// and pictures in the reader would offer to open a second Gen OS window.
+const NO_TEXT = /^(checkbox|radio|range|button|submit|reset|color|file|image)$/;
+document.addEventListener("contextmenu", (e) => {
+  const t = e.target;
+  const typed = t.matches?.("textarea") || (t.matches?.("input") && !NO_TEXT.test(t.type));
+  const text = t.closest?.(".tm-out, .br-article, .fx-preview-body") && !t.closest("a, img");
+  if (!typed && !text) e.preventDefault();
 });
 
 /* ---------------- power ---------------- */

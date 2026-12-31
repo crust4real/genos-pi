@@ -41,6 +41,7 @@ To remove it, run `bash uninstall.sh`. Photos stay in `~/Pictures/GenOS`.
 | Gen Browser, Gen Files, Gen Terminal | `genos/web/apps.js` |
 | Settings, on-screen keyboard | `genos/web/settings.js`, `keyboard.js`, `genos/settings_api.py` |
 | Drag to scroll on touchscreens that send mouse events | `genos/web/touchscroll.js` |
+| Real touch instead of mouse emulation (installer, Settings switch) | `genos/labwc_setup.py` |
 | Web search and reader view | `genos/web_api.py` |
 | Automatic updates from GitHub | `genos/update_api.py` |
 | Bring Android windows to the front, touch-sized title bars | `genos/windows.py`, `labwc_setup.py` |
@@ -61,13 +62,32 @@ are gone.
   app drawer.
 
 - **Settings** (gear, top right): Performance Mode, 24-hour clock, accent colour,
-  brightness (where the screen allows it), volume, Wi-Fi, the on-screen keyboard,
-  open at login, restart and shut down, About, and **Diagnostics**.
+  brightness (where the screen allows it), volume, Wi-Fi, the on-screen keyboard and
+  touch mode, open at login, restart and shut down, About, and **Diagnostics**.
 - **Gen Keyboard:** an on-screen keyboard that appears whenever a text box is active,
   until you type on a real keyboard (it comes back each time Gen OS opens). Set it to
   Always or Off in Settings.
-- **Touch:** drag any list to scroll it, even on touchscreens set up to act like a
-  mouse (the Raspberry Pi OS default for many screens).
+- **Touch:** Raspberry Pi OS sets many touchscreens up to act like a mouse
+  (`mouseEmulation="yes"` in `~/.config/labwc/rc.xml`), so a swipe selects text in
+  apps instead of scrolling. The installer switches each touchscreen's line to `"no"`
+  the first time it sees it, so every app gets real touch: swipe to scroll in Chromium
+  and Android apps, pinch to zoom web pages. Gen OS says so once the next time it opens.
+  Settings → Keyboard & touch → **Swipe to scroll in every app** switches it back and
+  forth. Once you turn it off, or set a screen back to mouse mode another way, updates
+  leave it that way. `uninstall.sh` puts back what each screen had before Gen OS
+  changed it, unless you've changed it since. Gen OS's own lists scroll by drag in
+  either mode.
+  - What real touch can't do on labwc 0.20.2: drag a window by an app's own title
+    bar or tab strip (window title bars drawn by the desktop still drag), drag and
+    drop with a finger, or double-tap to open files in the Pi's file manager.
+    Windows partly off the left or top edge of the screen can get touches in the
+    wrong place there (fixed in labwc 0.20.3).
+  - Only a touchscreen with a line in `~/.config/labwc/rc.xml` is switched. Raspberry
+    Pi OS's autotouch writes one when there is one screen and one touchscreen, and
+    Screen Configuration → Touchscreen writes one when you pick a screen there. A
+    screen set up only in `/etc/xdg/labwc/rc.xml` isn't switched and gets no Settings
+    switch: pick it in Screen Configuration, then use the switch in Settings. Picking
+    a touchscreen there again sets it back to mouse mode, and updates leave that too.
 
 The app drawer also lists every app installed on the Pi.
 
@@ -89,7 +109,8 @@ in the app drawer too, and open as their own windows over Gen OS.
     and stays out. Button sizes count as yours when they're set in
     themerc-override (outside the block); the theme's own files aren't checked.
   - Delete a block and updates won't add it back. To get the blocks back, delete
-    `~/.config/genos/labwc-setup.json` and run `install.sh` again.
+    `~/.config/genos/labwc-setup.json` and run `install.sh` again. The touch setting,
+    kept apart in `~/.config/genos/touch.json`, stays as it is.
   - On other desktops this step is skipped.
 
 ## If something doesn't work

@@ -86,8 +86,22 @@ def open_file(rel):
         os.startfile(full)  # preview on a PC
         return True, ""
     if shutil.which("xdg-open"):
-        return session.spawn(["xdg-open", full], label="~/" + os.path.relpath(full, HOME))  # the path: same-named files stay apart
+        return session.spawn(["xdg-open", full], label="~/" + relative(full))  # the path: same-named files stay apart
     return False, "No app is set up to open files (xdg-open is missing)"
+
+
+def entry(rel):
+    """The item itself at rel, for rename and trash: a link stays the link.
+    resolve() follows links, so trashing a link to a folder would trash the
+    folder and leave the link behind. Only the folder holding it must be in home."""
+    rel = (rel or "").replace("\\", "/").strip("/")
+    name = os.path.basename(rel)
+    if not rel or name in (".", ".."):
+        return resolve(rel)
+    full = os.path.join(resolve(os.path.dirname(rel)), name)
+    if not os.path.lexists(full):
+        raise ValueError("File not found")
+    return full
 
 
 def _clean_name(name):
@@ -105,11 +119,11 @@ def make_folder(rel, name):
 
 
 def rename(rel, name):
-    full = resolve(rel)
+    full = entry(rel)
     if full == HOME:
         raise ValueError("Can't rename home")
     target = os.path.join(os.path.dirname(full), _clean_name(name))
-    if os.path.exists(target):
+    if os.path.lexists(target):
         raise ValueError("A file with that name already exists")
     os.rename(full, target)
     return True
@@ -117,7 +131,7 @@ def rename(rel, name):
 
 def trash(rel):
     """Move to the desktop Trash (recoverable), never a permanent delete."""
-    full = resolve(rel)
+    full = entry(rel)
     if full == HOME:
         raise ValueError("Can't trash home")
     if shutil.which("gio"):

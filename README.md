@@ -40,6 +40,7 @@ To remove it, run `bash uninstall.sh`. Photos stay in `~/Pictures/GenOS`.
 | Editor: Before/After, Auto HDR, AI Night Boost, Pro Color | `genos/web/editor.js`, `worker.js` |
 | Gen Browser, Gen Files, Gen Terminal | `genos/web/apps.js` |
 | Settings, on-screen keyboard | `genos/web/settings.js`, `keyboard.js`, `genos/settings_api.py` |
+| Drag to scroll on touchscreens that send mouse events | `genos/web/touchscroll.js` |
 | Web search and reader view | `genos/web_api.py` |
 | Automatic updates from GitHub | `genos/update_api.py` |
 | Local API: apps, launch, stats, photos, power, files, terminal | `genos/server.py`, `files_api.py`, `terminal.py` |
@@ -61,8 +62,9 @@ are gone.
 - **Settings** (gear, top right): Performance Mode, 24-hour clock, accent colour,
   brightness (where the screen allows it), volume, Wi-Fi, the on-screen keyboard,
   open at login, restart and shut down, About, and **Diagnostics**.
-- **Gen Keyboard:** an on-screen keyboard that appears when you tap a text box,
-  until you type on a real keyboard. Set it to Always or Off in Settings.
+- **Gen Keyboard:** an on-screen keyboard that appears whenever a text box is active,
+  until you type on a real keyboard (it comes back each time Gen OS opens). Set it to
+  Always or Off in Settings.
 - **Touch:** drag any list to scroll it, even on touchscreens set up to act like a
   mouse (the Raspberry Pi OS default for many screens).
 

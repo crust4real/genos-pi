@@ -7,6 +7,7 @@ pkill -f "$HOME/.local/share/genos/server.py" 2>/dev/null
 rm -rf "$HOME/.local/share/genos" "$HOME/.config/genos" \
        "$HOME/.local/bin/genos" "$HOME/.config/systemd/user/genos.service" \
        "$HOME/.local/share/applications/genos.desktop" "$HOME/.config/autostart/genos.desktop" \
-       "$HOME/.cache/genos-apps" "$HOME/.cache/genos-apps.log" "$HOME/.cache/genos-update"
+       "$HOME/.cache/genos-apps" "$HOME/.cache/genos-apps.log" "$HOME/.cache/genos-update" \
+       "$HOME/.cache/genos.log"
 systemctl --user daemon-reload 2>/dev/null
 echo "Gen OS removed. Your photos in ~/Pictures/GenOS were kept."

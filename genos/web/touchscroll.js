@@ -15,7 +15,7 @@
   const FRICTION = 0.94;    // momentum kept per 16 ms frame
   const MAX_SPEED = 3;      // px per ms (a full flick glides about 800 px)
   const THUMB = 22;         // slider thumb width in styles.css
-  let drag = null, glide = 0, swallowClick = false, stopTap = false;
+  let drag = null, glide = 0, glideEl = null, swallowClick = false, stopTap = false;
 
   function canScroll(el, axis) {
     const s = getComputedStyle(el);
@@ -60,8 +60,18 @@
 
   function stopGlide() { cancelAnimationFrame(glide); glide = 0; }
 
+  // What the press we cancelled (to keep Gen Keyboard up) would have done on a
+  // tap: move focus to what was tapped, or out of the text box, so a tap still
+  // puts the keyboard away.
+  function focusLikeATap(target) {
+    const f = target.closest("input, textarea, select, button, a[href], [tabindex], [contenteditable=''], [contenteditable='true']");
+    if (f && !f.matches(":disabled")) f.focus({ preventScroll: true });
+    else if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  }
+
   function press(e) {
-    stopTap = glide !== 0;  // a tap that stops a glide only stops it
+    // A tap on a list that is still gliding only stops it.
+    stopTap = glide !== 0 && !!glideEl && glideEl.contains(e.target);
     stopGlide();
     end();
     if (e.button !== 0 || skip(e.target)) return;
@@ -70,19 +80,27 @@
     // Once a real keyboard has been used there is likely a real mouse: let it select text.
     if (window.GenKeyboard && GenKeyboard.hasRealKeyboard() && selectable(e.target, sc.el)) return;
     const range = e.target.closest("input[type=range]:not(:disabled)");
+    const fromPointer = e.type === "pointerdown";
+    // With Gen Keyboard up, keep the text box focused so scrolling doesn't close
+    // the keyboard (a plain tap still does: see finish).
+    const keptFocus = !fromPointer && document.body.classList.contains("kb-open");
     drag = { ...sc, x0: e.clientX, y0: e.clientY, top: sc.el.scrollTop, left: sc.el.scrollLeft,
-      moving: false, sliding: false, samples: [], range, rangeStart: range && range.value };
+      moving: false, sliding: false, samples: [], range, rangeStart: range && range.value, fromPointer, keptFocus };
     // A slider waits to see which way the finger goes, so starting a scroll on
-    // Volume doesn't change it. With Gen Keyboard up, keep the text box focused
-    // so scrolling doesn't close the keyboard.
-    // (Never on a pointerdown: that would cancel the mouse moves this follows.)
-    if (e.type === "mousedown" && (range || document.body.classList.contains("kb-open"))) e.preventDefault();
+    // Volume doesn't change it. (Never on a pointerdown: that would cancel the
+    // mouse moves this follows.)
+    if (!fromPointer && (range || keptFocus)) e.preventDefault();
   }
   document.addEventListener("mousedown", press, true);
   // Chromium sends no mousedown for a disabled control (Volume on a Pi with no
   // sound card), only the moves after it, so start such a drag from the pointer.
   document.addEventListener("pointerdown", (e) => {
     if (e.pointerType === "mouse" && e.target.matches?.(":disabled")) press(e);
+  }, true);
+  // ...and no mouseup when a press ends on one, however it started. Finishing on
+  // the pointerup covers both; the mouseup that may follow then finds no drag.
+  document.addEventListener("pointerup", (e) => {
+    if (drag && e.pointerType === "mouse") finish(e);
   }, true);
 
   document.addEventListener("mousemove", (e) => {
@@ -124,6 +142,7 @@
       setTimeout(() => { swallowClick = false; }, 0);
     }
     if (!d) return;
+    if (d.keptFocus && !d.moving && !stopped) focusLikeATap(e.target);
     if (d.range) {
       if (!d.moving && !stopped) setRange(d.range, e.clientX);  // a tap sets the slider there
       if (d.range.value !== d.rangeStart) d.range.dispatchEvent(new Event("change", { bubbles: true }));
@@ -148,7 +167,7 @@
       const stuck = before[0] === d.el.scrollLeft && before[1] === d.el.scrollTop;
       glide = !stuck && Math.abs(vx) + Math.abs(vy) > 0.02 ? requestAnimationFrame(step) : 0;
     };
-    if (Math.abs(vx) + Math.abs(vy) > 0.15) glide = requestAnimationFrame(step);
+    if (Math.abs(vx) + Math.abs(vy) > 0.15) { glideEl = d.el; glide = requestAnimationFrame(step); }
   }
   document.addEventListener("mouseup", finish, true);
   window.addEventListener("blur", end);  // a window switch mid-drag never sends the mouseup

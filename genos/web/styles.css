@@ -188,7 +188,7 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: 22px; height:
 #browser, #files, #terminal { padding: 20px; gap: 14px; }
 
 /* Gen Browser */
-.br-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 8px 0; }
+.br-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 22px; padding: 8px 0; }
 .br-logo { font-size: 44px; font-weight: 200; letter-spacing: -1px; }
 .br-logo span { color: var(--accent-hi); font-weight: 600; }
 .br-search { width: min(620px, 100%); height: 60px; border-radius: 30px; display: flex; align-items: center; gap: 12px; padding: 0 6px 0 20px; }
@@ -267,7 +267,7 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: 22px; height:
 .osk-key.k-space { flex-grow: 5; max-width: 420px; font-size: 14px; color: rgba(255,255,255,.7); }
 .osk-key.k-enter { flex-grow: 1.6; max-width: 120px; background: var(--blue); }
 .osk-key.on { background: rgba(255,255,255,.9); color: #000; }
-body.kb-open .view { padding-bottom: calc(var(--kb-h) + 10px) !important; }  /* beats each view's own #id padding */
+body.kb-open .view:not(#home) { padding-bottom: calc(var(--kb-h) + 10px) !important; }  /* beats each view's own #id padding; the drawer lifts itself */
 body.kb-open .drawer { bottom: var(--kb-h); }
 body.kb-open .sheet-backdrop { bottom: var(--kb-h); }
 

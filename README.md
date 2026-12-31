@@ -35,14 +35,17 @@ To remove it, run `bash uninstall.sh`. Photos stay in `~/Pictures/GenOS`.
 | Editor: Before/After, Auto HDR, AI Night Boost, Pro Color | `genos/web/editor.js`, `worker.js` |
 | Gen Browser, Gen Files, Gen Terminal | `genos/web/apps.js` |
 | Settings, on-screen keyboard | `genos/web/settings.js`, `keyboard.js`, `genos/settings_api.py` |
+| Web search and reader view | `genos/web_api.py` |
 | Local API: apps, launch, stats, photos, power, files, terminal | `genos/server.py`, `files_api.py`, `terminal.py` |
 
 The dock has four built-in Gen apps. A Pi has no phone or SMS, so Phone and Messages
 are gone.
 
-- **Gen Browser:** a start page with search (DuckDuckGo), shortcuts and recent sites.
-  Pages open in a separate Chromium window, because most sites refuse to load inside
-  another page.
+- **Gen Browser:** search the web and read pages right inside Gen OS. Results come
+  from DuckDuckGo (Wikipedia if DuckDuckGo can't be reached), and pages open in a
+  clean reader view with text, pictures and working links. Sites that need their own
+  scripts (YouTube, maps, sign-ins) or that refuse automated visits get an
+  **Open in the full browser** button (↗), which opens Chromium as its own window.
 - **Gen Files:** browse your home folder, preview photos and text, make folders,
   rename, and Move to Trash (recoverable). Other files open in the Pi's own app.
 - **Gen Terminal:** a real shell on the Pi, including sudo with a hidden password.

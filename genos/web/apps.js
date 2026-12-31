@@ -3,62 +3,225 @@
   $$(".back-home").forEach((b) => b.addEventListener("click", () => Gen.show("home")));
 
   /* ================= Browser ================= */
+  // Search results and pages are fetched by Gen OS's server and shown here as
+  // clean text, links and pictures. Sites that need their own scripts (video,
+  // maps, sign-ins) open in the full browser with the ↗ button.
   const TILES = [
-    ["YouTube", "https://www.youtube.com", "#FF3B30"],
-    ["Wikipedia", "https://www.wikipedia.org", "#9A9CA8"],
-    ["Raspberry Pi", "https://www.raspberrypi.com/documentation/", "#C51A4A"],
-    ["GitHub", "https://github.com", "#6E5BFF"],
-    ["News", "https://news.google.com", "#1A4BFF"],
-    ["Maps", "https://www.openstreetmap.org", "#2BB673"],
+    ["YouTube", "https://www.youtube.com", "#FF3B30", true],
+    ["Wikipedia", "https://en.wikipedia.org/wiki/Main_Page", "#9A9CA8", false],
+    ["BBC News", "https://www.bbc.com/news", "#BB1919", false],
+    ["GitHub", "https://github.com/explore", "#6E5BFF", false],
+    ["Pi Docs", "https://www.raspberrypi.com/documentation/", "#C51A4A", true],
+    ["Maps", "https://www.openstreetmap.org", "#2BB673", true],
   ];
   const recentKey = "genos.recent";
   const recent = () => JSON.parse(localStorage.getItem(recentKey) || "[]");
+  const page = $("#br-page"), addr = $("#br-addr");
+  let navHistory = [], hIndex = -1, current = null, loadToken = 0;
 
-  function toUrl(text) {
+  function parseInput(text) {
     const t = text.trim();
     if (!t) return null;
-    if (/^https?:\/\//i.test(t)) return t;
-    if (/^[\w-]+(\.[\w-]+)+(:\d+)?(\/\S*)?$/.test(t)) return "https://" + t;
-    return "https://duckduckgo.com/?q=" + encodeURIComponent(t);
+    if (/^https?:\/\//i.test(t)) return { type: "read", url: t };
+    if (/^[\w-]+(\.[\w-]+)+(:\d+)?(\/\S*)?$/.test(t) && !/\s/.test(t)) return { type: "read", url: "https://" + t };
+    return { type: "search", q: t };
   }
 
-  async function go(url, label) {
-    try {
-      await Gen.api("/api/browse", { url });
-      const list = [{ url, label: label || url }, ...recent().filter((x) => x.url !== url)].slice(0, 6);
-      localStorage.setItem(recentKey, JSON.stringify(list));
-      renderRecent();
-      Gen.toast("Opening in the browser…");
-    } catch (err) {
-      Gen.toast(`Couldn't open the browser: ${err.message}`);
+  function remember(entry, label) {
+    const key = entry.type === "search" ? "q:" + entry.q : entry.url;
+    const list = [{ key, entry, label }, ...recent().filter((x) => x.key !== key)].slice(0, 8);
+    localStorage.setItem(recentKey, JSON.stringify(list));
+  }
+
+  function navigate(entry, push = true) {
+    if (push) { navHistory = navHistory.slice(0, hIndex + 1); navHistory.push(entry); hIndex = navHistory.length - 1; }
+    current = entry;
+    $("#br-start").hidden = true;
+    page.hidden = false;
+    $("#browser").classList.add("browsing");
+    addr.value = entry.type === "search" ? entry.q : entry.url;
+    GenKeyboard.hide();
+    document.activeElement?.blur?.();
+    page.scrollTop = 0;
+    if (entry.type === "search") runSearch(entry); else readPage(entry);
+  }
+
+  function showStart() {
+    current = null; navHistory = []; hIndex = -1;
+    $("#br-start").hidden = false;
+    page.hidden = true;
+    page.innerHTML = "";
+    $("#browser").classList.remove("browsing");
+    addr.value = "";
+    renderRecent();
+  }
+
+  function status(text) {
+    page.innerHTML = "";
+    const d = document.createElement("div");
+    d.className = "br-status";
+    d.innerHTML = '<span class="spinner"></span><span></span>';
+    d.lastChild.textContent = text;
+    page.appendChild(d);
+  }
+
+  function failure(msg, url) {
+    page.innerHTML = "";
+    const card = document.createElement("div");
+    card.className = "glass br-card br-error";
+    card.innerHTML = "<b>Couldn't show this here</b><p></p>";
+    card.querySelector("p").textContent = msg;
+    if (url) card.appendChild(extButton(url, "Open in the full browser"));
+    page.appendChild(card);
+    GenGlass.scan(page);
+  }
+
+  function extButton(url, label) {
+    const b = document.createElement("button");
+    b.className = "pill-btn press";
+    b.textContent = label;
+    b.addEventListener("click", () => openExternal(url));
+    return b;
+  }
+
+  async function openExternal(url) {
+    try { await Gen.api("/api/browse", { url }); Gen.toast("Opening in the full browser…"); }
+    catch (err) { Gen.toast(`Couldn't open the browser: ${err.message}`); }
+  }
+
+  async function runSearch(entry) {
+    const token = ++loadToken;
+    status(`Searching for “${entry.q}”…`);
+    let data;
+    try { data = await Gen.api(`/api/search?q=${encodeURIComponent(entry.q)}`); }
+    catch (err) { if (token === loadToken) failure(err.message); return; }
+    if (token !== loadToken) return;
+    remember(entry, entry.q);
+    page.innerHTML = "";
+    const head = document.createElement("div");
+    head.className = "br-results-head";
+    head.textContent = data.results.length ? `Results from ${data.source}` : `No results for “${entry.q}”`;
+    page.appendChild(head);
+    data.results.forEach((r, i) => {
+      const card = document.createElement("div");
+      card.className = "glass br-card br-result";
+      card.style.setProperty("--i", Math.min(i, 12));
+      card.innerHTML = `<button class="br-result-main"><span class="br-host"></span><b></b><p></p></button>
+        <button class="br-result-ext press" aria-label="Open in the full browser"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></button>`;
+      card.querySelector(".br-host").textContent = r.host;
+      card.querySelector("b").textContent = r.title;
+      card.querySelector("p").textContent = r.snippet;
+      card.querySelector(".br-result-main").addEventListener("click", () => navigate({ type: "read", url: r.url }));
+      card.querySelector(".br-result-ext").addEventListener("click", () => openExternal(r.url));
+      page.appendChild(card);
+    });
+    GenGlass.scan(page);
+  }
+
+  function runsTo(el, runs) {
+    runs.forEach((r) => {
+      if (r.href) {
+        const a = document.createElement("a");
+        a.textContent = r.t;
+        a.href = "#";
+        a.addEventListener("click", (e) => { e.preventDefault(); navigate({ type: "read", url: r.href }); });
+        el.appendChild(a);
+      } else el.appendChild(document.createTextNode(r.t));
+    });
+  }
+
+  async function readPage(entry) {
+    const token = ++loadToken;
+    status("Loading the page…");
+    let d;
+    try { d = await Gen.api(`/api/read?url=${encodeURIComponent(entry.url)}`); }
+    catch (err) { if (token === loadToken) failure(err.message, entry.url); return; }
+    if (token !== loadToken) return;
+    entry.url = d.url;
+    addr.value = d.url;
+    remember(entry, d.title);
+    page.innerHTML = "";
+    const art = document.createElement("article");
+    art.className = "glass br-card br-article";
+    const top = document.createElement("div");
+    top.className = "br-article-top";
+    top.innerHTML = '<span class="br-host"></span>';
+    top.firstChild.textContent = d.host;
+    art.appendChild(top);
+    if (!d.blocks.some((b) => b.type === "h1")) {
+      const h = document.createElement("h1");
+      h.textContent = d.title;
+      art.appendChild(h);
     }
+    if (d.notice) {
+      const n = document.createElement("div");
+      n.className = "br-notice";
+      n.textContent = d.notice;
+      n.appendChild(extButton(d.url, "Open in the full browser"));
+      art.appendChild(n);
+    }
+    let list = null;
+    d.blocks.forEach((b) => {
+      if (b.type !== "li") list = null;
+      if (b.type === "img") {
+        const img = new Image();
+        img.src = b.src; img.alt = b.alt; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
+        img.onerror = () => img.remove();
+        art.appendChild(img);
+        return;
+      }
+      let el;
+      if (b.type === "li") {
+        if (!list) { list = document.createElement("ul"); art.appendChild(list); }
+        el = document.createElement("li");
+        list.appendChild(el);
+      } else {
+        el = document.createElement({ h1: "h1", h2: "h2", h3: "h3", pre: "pre", quote: "blockquote" }[b.type] || "p");
+        art.appendChild(el);
+      }
+      runsTo(el, b.runs);
+    });
+    page.appendChild(art);
+    GenGlass.scan(page);
   }
 
   function renderRecent() {
     const box = $("#br-recent");
     box.innerHTML = "";
-    const list = recent();
+    const list = recent().filter((r) => r.entry);
     $(".br-recent-wrap").style.display = list.length ? "" : "none";
     list.forEach((r) => {
       const b = document.createElement("button");
       b.className = "br-chip press";
-      b.textContent = r.label.replace(/^https?:\/\/(www\.)?/, "").slice(0, 40);
-      b.addEventListener("click", () => go(r.url, r.label));
+      b.textContent = (r.entry.type === "search" ? "🔍 " : "") + String(r.label).replace(/^https?:\/\/(www\.)?/, "").slice(0, 40);
+      b.addEventListener("click", () => navigate(r.entry));
       box.appendChild(b);
     });
   }
 
-  TILES.forEach(([name, url, color], i) => {
+  TILES.forEach(([name, url, color, external]) => {
     const b = document.createElement("button");
     b.className = "br-tile press";
-    b.innerHTML = `<span class="br-tile-icon" style="background:${color}">${name[0]}</span><span>${name}</span>`;
-    b.addEventListener("click", () => go(url, name));
+    b.innerHTML = `<span class="br-tile-icon" style="background:${color}">${name[0]}</span><span>${name}${external ? " ↗" : ""}</span>`;
+    b.addEventListener("click", () => external ? openExternal(url) : navigate({ type: "read", url }));
     $("#br-tiles").appendChild(b);
   });
   $("#br-form").addEventListener("submit", (e) => {
     e.preventDefault();
-    const url = toUrl($("#br-input").value);
-    if (url) { go(url, $("#br-input").value.trim()); $("#br-input").value = ""; }
+    const entry = parseInput($("#br-input").value);
+    if (entry) { $("#br-input").value = ""; navigate(entry); }
+  });
+  $("#br-bar").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const entry = parseInput(addr.value);
+    if (entry) navigate(entry);
+  });
+  $("#br-back").addEventListener("click", () => {
+    if (hIndex > 0) { hIndex--; navigate(navHistory[hIndex], false); } else showStart();
+  });
+  $("#br-ext").addEventListener("click", () => {
+    if (!current) return Gen.toast("Search or open a page first");
+    openExternal(current.type === "read" ? current.url : "https://duckduckgo.com/?q=" + encodeURIComponent(current.q));
   });
   renderRecent();
 
@@ -292,7 +455,7 @@
   $("#tm-new").addEventListener("click", startTerm);
 
   /* ================= wiring ================= */
-  Gen.openBrowser = () => { Gen.show("browser"); renderRecent(); };
+  Gen.openBrowser = () => { Gen.show("browser"); if (!current) showStart(); };
   Gen.openFiles = () => { Gen.show("files"); load(cwd); };
   Gen.openTerminal = () => {
     Gen.show("terminal");

@@ -25,6 +25,7 @@ import files_api
 import session
 import settings_api
 import terminal
+import web_api
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 HOME = os.path.expanduser("~")
@@ -377,6 +378,19 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json({"ok": False, "message": "Only your home folder is available"}, 403)
             except (OSError, FileNotFoundError):
                 return self._json({"ok": False, "message": "Not found"}, 404)
+            if path == "/api/search":
+                try:
+                    return self._json(web_api.search(query.get("q", "")))
+                except ConnectionError as exc:
+                    return self._json({"ok": False, "message": str(exc)}, 502)
+            if path == "/api/read":
+                try:
+                    return self._json(web_api.read(query.get("url", "")))
+                except ValueError as exc:
+                    return self._json({"ok": False, "message": str(exc)}, 400)
+                except Exception as exc:  # noqa: BLE001 - network errors of every kind
+                    reason = getattr(exc, "reason", None) or getattr(exc, "code", None) or exc.__class__.__name__
+                    return self._json({"ok": False, "message": f"Couldn't load the page ({reason})"}, 502)
             if path == "/api/term/read":
                 sess = terminal.get(query.get("id", ""))
                 if not sess:

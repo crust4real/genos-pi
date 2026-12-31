@@ -31,9 +31,25 @@ start_server() {
 BROWSER="$(command -v chromium || command -v chromium-browser)"
 [ -n "$BROWSER" ] || { echo "Chromium is not installed" >&2; exit 1; }
 
+# On a Wayland desktop (Raspberry Pi OS's labwc), always run Chromium as a
+# Wayland app. Started from a terminal or over SSH (XDG_SESSION_TYPE missing or
+# "tty", WAYLAND_DISPLAY maybe missing), Chromium picks X11, and through
+# Xwayland touch lags and the window is drawn twice. Chromium finds the
+# compositor through XDG_RUNTIME_DIR, so that is exported along with the flag.
+RT="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+if [ -z "$WAYLAND_DISPLAY" ]; then
+  for s in "$RT"/wayland-*; do [ -S "$s" ] && { WAYLAND_DISPLAY="${s##*/}"; break; }; done
+fi
+PLATFORM=()
+case "$WAYLAND_DISPLAY" in
+  "") ;;
+  /*) [ -S "$WAYLAND_DISPLAY" ] && { export WAYLAND_DISPLAY; PLATFORM=(--ozone-platform=wayland); } ;;
+  *) [ -S "$RT/$WAYLAND_DISPLAY" ] && { export XDG_RUNTIME_DIR="$RT" WAYLAND_DISPLAY; PLATFORM=(--ozone-platform=wayland); } ;;
+esac
+
 # Its own profile keeps the kiosk apart from your normal browser, so the
 # camera permission below applies to Gen OS only.
-exec "$BROWSER" \
+exec "$BROWSER" "${PLATFORM[@]}" \
   --user-data-dir="$HOME/.config/genos/kiosk" \
   --kiosk --app="$URL" \
   --noerrdialogs --disable-infobars --no-first-run \

@@ -34,6 +34,13 @@ def session_env():
                 env["WAYLAND_DISPLAY"] = os.path.basename(socks[0])
         if not env.get("DBUS_SESSION_BUS_ADDRESS") and os.path.exists(os.path.join(runtime, "bus")):
             env["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={runtime}/bus"
+        # Without it Chromium (and Qt) pick X11 even on a Wayland desktop, and
+        # touch then goes through Xwayland. An SSH login says "tty"; an
+        # explicit "x11" is left alone.
+        wl = env.get("WAYLAND_DISPLAY", "")
+        if wl and env.get("XDG_SESSION_TYPE", "") in ("", "tty", "unspecified") \
+                and os.path.exists(os.path.join(runtime, wl)):
+            env["XDG_SESSION_TYPE"] = "wayland"
     if not env.get("DISPLAY") and glob.glob("/tmp/.X11-unix/X*"):
         env["DISPLAY"] = ":" + sorted(glob.glob("/tmp/.X11-unix/X*"))[0].rsplit("X", 1)[1]
     if not env.get("XAUTHORITY") and os.path.exists(os.path.expanduser("~/.Xauthority")):

@@ -17,6 +17,9 @@
   const MAX_SPEED = 3;      // px per ms (a full flick glides about 800 px)
   const THUMB = 22;         // slider thumb width in styles.css
   let drag = null, glide = 0, glideEl = null, swallowClick = false, stopTap = false;
+  // Set by a finger that lands on a gliding list (the glide is stopped right
+  // there), so that touch's tap only stops the list (see press).
+  let touchStoppedGlide = false;
 
   function canScroll(el, axis) {
     const s = getComputedStyle(el);
@@ -71,8 +74,11 @@
   }
 
   function press(e) {
-    // A tap on a list that is still gliding only stops it.
-    stopTap = glide !== 0 && !!glideEl && glideEl.contains(e.target);
+    // A tap on a list that is still gliding only stops it. With real touch the
+    // touchstart has already stopped the glide by the time this mousedown comes.
+    const fromTouch = !!(e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents);
+    stopTap = (fromTouch && touchStoppedGlide) || (glide !== 0 && !!glideEl && glideEl.contains(e.target));
+    touchStoppedGlide = false;
     stopGlide();
     end();
     if (e.button !== 0 || skip(e.target)) return;
@@ -188,6 +194,7 @@
   document.addEventListener("touchstart", (e) => {
     const gliding = glide !== 0 && !!glideEl && glideEl.contains(e.target);
     stopTouch = gliding || (!!lastScroll.el?.contains?.(e.target) && e.timeStamp - lastScroll.t < 100);
+    touchStoppedGlide = gliding;  // every touch sets it, so a hold or drag leaves nothing behind
     // A finger on a gliding list catches it. (A tap's mousedown would too, but
     // a hold or a drag sends none.)
     if (gliding) stopGlide();

@@ -102,10 +102,12 @@ are gone.
 
   It's a small system service (Linux 6.5 or later) that watches the USB port of each
   touchscreen it has seen working. When one is gone but its port says it is still
-  plugged in, it switches that port off and on and resets the panel. From the third try
-  on a Raspberry Pi 5 it cuts power to every USB socket for 3 seconds instead, since the
-  Pi 5's four sockets share one power switch; never while any USB disk is plugged in,
-  and once per outage if it doesn't help. Tries back off to once an hour. A panel you
+  plugged in, it switches that port off and on and resets the panel, 10 seconds after
+  the panel goes. On a Raspberry Pi 5, if that doesn't bring it back, the second try
+  half a minute later cuts power to every USB socket for 3 seconds instead (a hung
+  panel sometimes needs that), since the Pi 5's four sockets share one power switch;
+  never while any USB disk is plugged in, and once per outage if it doesn't help. So
+  touch is usually back within a minute. Later tries back off to once an hour. A panel you
   unplug, or a port you switch off, is left alone. Diagnostics shows whether it's on,
   what it last did and when an update brings a newer guard; `journalctl -u
   genos-touch-guard` shows everything. To remove it:
@@ -146,7 +148,10 @@ background service is out of date, tap **Close Gen OS** and open it again from t
 app menu.
 
 **Performance Mode** turns off animations and the glass refraction, keeping only
-a plain blur. Turn it on if the Pi feels slow.
+a plain blur. Turn it on if the Pi feels slow. Even without it, the home screen
+only redraws when something on it changes (the clock each minute, the numbers when
+they change, the wallpaper a small step a second), so Gen OS sitting idle uses a
+few percent of one CPU core and keeps the Pi cool.
 
 ## Notes
 

@@ -21,10 +21,14 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 /* ---------------- wallpaper ---------------- */
 #wallpaper { position: fixed; inset: 0; overflow: hidden; z-index: 0;
   background: linear-gradient(180deg, #23263A 0%, #1B1C2A 45%, #141420 100%); }
+/* The blobs drift in small steps, about one a second, not every frame: each
+   move makes every glass surface blur and bend what's behind it again, which
+   kept a Raspberry Pi 5 busy (a full CPU core, and hot) for a drift nobody can
+   tell from smooth behind a 70px blur. */
 .blob { position: absolute; border-radius: 50%; filter: blur(70px); will-change: transform; }
-.b1 { width: 70vmin; height: 70vmin; left: -15vmin; top: 18vh; background: rgba(var(--accent-rgb), .45); animation: drift1 28s ease-in-out infinite alternate; }
-.b2 { width: 55vmin; height: 55vmin; right: -18vmin; top: -8vh; background: rgba(120, 140, 255, .18); animation: drift2 34s ease-in-out infinite alternate; }
-.b3 { width: 80vmin; height: 80vmin; left: 20vw; bottom: -30vmin; background: rgba(var(--accent-rgb), .34); animation: drift3 40s ease-in-out infinite alternate; }
+.b1 { width: 70vmin; height: 70vmin; left: -15vmin; top: 18vh; background: rgba(var(--accent-rgb), .45); animation: drift1 28s steps(28) infinite alternate; }
+.b2 { width: 55vmin; height: 55vmin; right: -18vmin; top: -8vh; background: rgba(120, 140, 255, .18); animation: drift2 34s steps(34) infinite alternate; }
+.b3 { width: 80vmin; height: 80vmin; left: 20vw; bottom: -30vmin; background: rgba(var(--accent-rgb), .34); animation: drift3 40s steps(40) infinite alternate; }
 @keyframes drift1 { to { transform: translate(18vmin, 10vmin) scale(1.12); } }
 @keyframes drift2 { to { transform: translate(-14vmin, 16vmin) scale(.9); } }
 @keyframes drift3 { to { transform: translate(-16vmin, -10vmin) scale(1.08); } }
@@ -49,6 +53,12 @@ img, a { -webkit-user-drag: none; }
 /* ---------------- motion ---------------- */
 .press { transition: transform .45s var(--spring), background-color .3s; }
 .press:active { transform: scale(.88); transition-duration: .12s; }
+/* Wide buttons shrink only a little when pressed: Chromium checks where a tap
+   lands against the shrunken button, so at .88 a tap near the end of a long
+   row (a file's icon, a Settings row) fell outside it and did nothing. */
+.fx-main.press:active, .fx-place.press:active, .st-row.press:active, .st-link.press:active,
+.sheet-btn.press:active, .pill-btn.press:active, .br-result-ext.press:active,
+.drawer-hint.press:active { transform: scale(.98); }
 .enter { opacity: 0; transform: translateY(28px) scale(.97); }
 .view.active .enter, .view.replay .enter { animation: rise .75s var(--ease) forwards; animation-delay: calc(var(--i) * 70ms); }
 @keyframes rise { to { opacity: 1; transform: none; } }
@@ -88,7 +98,8 @@ body.perf .blob { animation: none; }
 .ring svg { width: 66px; height: 66px; transform: rotate(-90deg); }
 .ring circle { fill: none; stroke-width: 6; }
 .ring .track { stroke: rgba(255,255,255,.1); }
-.ring .arc { stroke: var(--accent-hi); stroke-linecap: round; stroke-dasharray: 176; stroke-dashoffset: 176; transition: stroke-dashoffset 1.4s var(--ease); }
+.ring .arc { stroke: var(--accent-hi); stroke-linecap: round; stroke-dasharray: 176; stroke-dashoffset: 176; }
+.ring.sweep .arc { transition: stroke-dashoffset 1.4s var(--ease); }
 .ring b { position: absolute; top: 0; height: 66px; display: grid; place-items: center; font-size: 15px; font-weight: 600; }
 .ring small { font-size: 11px; letter-spacing: .5px; color: rgba(255,255,255,.55); white-space: nowrap; }
 

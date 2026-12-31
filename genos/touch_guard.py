@@ -15,13 +15,15 @@ hub says something is still plugged in there, it:
   1. turns that port off and on, so the panel is set up again,
   2. then resets the panel over USB (one that is set up again can stay
      silent until it is reset),
-  3. on a Raspberry Pi 5, from the third try, turns off power to every USB
+  3. on a Raspberry Pi 5, from the second try, turns off power to every USB
      socket for 3 seconds instead of step 1: the four sockets share one power
-     switch, so one socket can't be powered off alone. Never while any USB
-     disk is plugged in, and once per outage if it doesn't help.
+     switch, so one socket can't be powered off alone. A panel that hangs
+     sometimes needs that. Never while any USB disk is plugged in, and once
+     per outage if it doesn't help.
 
-The first try comes 20 seconds after the panel goes; later ones back off to
-once an hour. A panel you unplug, deauthorize or switch off is left alone,
+The first try comes 10 seconds after the panel goes and the second half a
+minute after that, so touch is back within about a minute; later tries back
+off to once an hour. A panel you unplug, deauthorize or switch off is left alone,
 and so is a port you have switched off. It needs Linux 6.5 or later.
 
 Installing needs root once. The service runs as root with no capabilities
@@ -50,11 +52,11 @@ UNIT_NAME = "genos-touch-guard.service"
 UNIT = "/etc/systemd/system/" + UNIT_NAME
 
 POLL = 3                     # seconds between looks
-GRACE = 20                   # the kernel's own retries are over by then
-BACKOFF = [60, 300, 900, 1800, 3600]   # after each try; the last one repeats
+GRACE = 10                   # the kernel's own retries are over by then (about 4 s)
+BACKOFF = [30, 60, 300, 900, 1800, 3600]   # from the start of each try; the last one repeats
 OFF = 3                      # seconds a port (or every port) stays off
 FOUND_WAIT = 15              # seconds to wait for the panel to be set up again
-POWER_FROM_TRY = 2           # 0-based: the third try cuts power to every socket
+POWER_FROM_TRY = 1           # 0-based: the second try cuts power to every socket
 EVENTS = 20                  # how many events state.json keeps
 
 USBDEVFS_RESET = 0x5514      # _IO('U', 20), what usbreset sends

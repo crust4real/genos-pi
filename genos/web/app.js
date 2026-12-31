@@ -133,16 +133,21 @@ Gen.setAccent = (name) => {
 Gen.setAccent(localStorage.getItem("genos.accent") || "blue");
 
 /* ---------------- clock ---------------- */
+// Text is only written when it changes: every write repaints the glass around
+// it, and on a Raspberry Pi that costs far more than the check.
+function setText(el, text) {
+  if (el && el.textContent !== String(text)) el.textContent = text;
+}
 const clockEl = $("#clock");
 let shownTime = "";
 function renderClock() {
   const now = new Date();
   const h24 = localStorage.getItem("genos.clock24") === "1";
   const time = now.toLocaleTimeString([], { hour: h24 ? "2-digit" : "numeric", minute: "2-digit", hourCycle: h24 ? "h23" : "h12" }).replace(/\s?[AP]M/i, "");
-  $("#top-time").textContent = time;
-  $("#date").textContent = now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+  setText($("#top-time"), time);
+  setText($("#date"), now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }));
   const h = now.getHours();
-  $("#greeting").textContent = h >= 5 && h < 12 ? "Good morning" : h < 17 && h >= 12 ? "Good afternoon" : h >= 17 && h < 22 ? "Good evening" : "Good night";
+  setText($("#greeting"), h >= 5 && h < 12 ? "Good morning" : h < 17 && h >= 12 ? "Good afternoon" : h >= 17 && h < 22 ? "Good evening" : "Good night");
   if (time === shownTime) return;
   // Each digit that changed rolls up into place.
   const old = shownTime.padStart(time.length);
@@ -163,27 +168,41 @@ Gen.refreshClock = () => { shownTime = ""; renderClock(); };
 const CIRC = 2 * Math.PI * 28;
 const GB = 1024 ** 3;
 let lastStats = null;
+const shownStep = {};
 function setRing(key, fraction, value, label) {
   const ring = $(`[data-ring="${key}"]`);
-  const f = Math.min(Math.max(fraction || 0, 0), 1);
-  ring.querySelector(".arc").style.strokeDashoffset = CIRC * (1 - f);
-  ring.querySelector(".arc").style.opacity = f > 0.005 ? 1 : 0;
-  ring.querySelector("b").textContent = value;
-  ring.querySelector("small").textContent = label;
+  // The ring shows 5% steps and only moves once the value is well inside
+  // another step, so CPU use wobbling around a step edge doesn't redraw it
+  // every few seconds (each redraw re-blurs the glass); the number is exact.
+  const raw = Math.min(Math.max(fraction || 0, 0), 1);
+  if (shownStep[key] == null || Math.abs(raw - shownStep[key]) >= 0.0375) shownStep[key] = Math.round(raw * 20) / 20;
+  const f = shownStep[key];
+  const arc = ring.querySelector(".arc");
+  const offset = CIRC * (1 - f), opacity = f > 0.005 ? "1" : "0";
+  // (The style reads back as "123.4px", or "" before the first write: NaN, so written.)
+  if (!(Math.abs(parseFloat(arc.style.strokeDashoffset) - offset) < 0.01)) arc.style.strokeDashoffset = offset;
+  if (arc.style.opacity !== opacity) arc.style.opacity = opacity;
+  setText(ring.querySelector("b"), value);
+  setText(ring.querySelector("small"), label);
 }
 function renderStats(s) {
   if (s.battery) setRing("a", s.battery.percent / 100, s.battery.percent, s.battery.charging ? "Charging" : "Battery");
   else setRing("a", (s.cpu ?? 0) / 100, s.cpu == null ? "--" : s.cpu + "%", "CPU");
   setRing("b", s.ramTotal ? s.ramUsed / s.ramTotal : 0, (s.ramUsed / GB).toFixed(1), "RAM GB");
   setRing("c", s.diskTotal ? s.diskFree / s.diskTotal : 0, Math.round(s.diskFree / GB), "GB free");
-  $("#top-meter").textContent = s.battery ? `${s.battery.percent}%` : s.temperature != null ? `${Math.round(s.temperature)}°C` : "";
+  setText($("#top-meter"), s.battery ? `${s.battery.percent}%` : s.temperature != null ? `${Math.round(s.temperature)}°C` : "");
 }
+let sweepDone = 0;
 function replayRings() {
-  // Rings sweep up from empty each time home comes back.
+  // Rings sweep up from empty each time home comes back. Only then: a later
+  // update jumps to its new step in one frame instead of animating 1.4 s.
   $$(".ring .arc").forEach((a) => { a.style.transition = "none"; a.style.strokeDashoffset = CIRC; });
   requestAnimationFrame(() => requestAnimationFrame(() => {
     $$(".ring .arc").forEach((a) => (a.style.transition = ""));
+    $$(".ring").forEach((r) => r.classList.add("sweep"));
     if (lastStats) renderStats(lastStats);
+    clearTimeout(sweepDone);
+    sweepDone = setTimeout(() => $$(".ring").forEach((r) => r.classList.remove("sweep")), 1600);
   }));
 }
 async function pollStats() {
@@ -193,7 +212,8 @@ async function pollStats() {
   } catch { /* server not up yet */ }
 }
 pollStats().then(replayRings);
-setInterval(() => { if ($("#home").classList.contains("active")) pollStats(); }, 3000);
+// Not while the app drawer covers home: its full-screen glass would redraw.
+setInterval(() => { if ($("#home").classList.contains("active") && $("#drawer").hidden) pollStats(); }, 5000);
 
 function replayHome() {
   const home = $("#home");

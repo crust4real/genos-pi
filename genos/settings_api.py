@@ -1,4 +1,5 @@
 """Gen Settings: volume, brightness, Wi-Fi, open at login, about and diagnostics."""
+import filecmp
 import glob
 import os
 import re
@@ -11,6 +12,7 @@ import files_api
 import labwc_setup
 import session
 import terminal
+import touch_guard
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 try:
@@ -184,6 +186,33 @@ def touch():
     return labwc_setup.touch_status()
 
 
+GUARD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "touch_guard.py")
+# Raspberry Pi OS names a USB touchscreen in rc.xml like "QDtech MPI1001 (USB 1-1)".
+_USB_NAME = re.compile(r"\(USB [0-9.-]+\)$")
+
+
+def guard():
+    """USB touchscreens present now, the ones the touchscreen guard (an
+    optional system service: touch_guard.py) watches, and what it last did."""
+    if not IS_LINUX:
+        return {"present": [], "known": [], "installed": False, "active": False,
+                "outdated": False, "last": None}
+    state = touch_guard.load_state()
+    on = touch_guard.installed()
+    return {"present": sorted(s["name"] for s in touch_guard.touchscreens().values()),
+            "known": sorted(state.get("screens", {})),
+            "installed": on, "active": on and touch_guard.active(),
+            "outdated": on and not _same_file(GUARD, touch_guard.LIB),
+            "last": (state.get("events") or [None])[-1]}
+
+
+def _same_file(a, b):
+    try:
+        return filecmp.cmp(a, b, shallow=False)
+    except OSError:
+        return False
+
+
 # ---------------------------------------------------------------- about
 
 def _os_name():
@@ -251,6 +280,30 @@ def diagnostics():
     if t["available"]:
         add("Touch screen", True, "real touch" if t["real"] else
             "works like a mouse, so a swipe selects text in apps: Settings > Keyboard & touch")
+    g = guard()
+    usb_lines = [n for n in labwc_setup.screen_names() if _USB_NAME.search(n)] if IS_LINUX else []
+    if g["present"] or g["known"] or usb_lines:
+        add("Touchscreen on USB", g["present"],
+            ", ".join(g["present"]) if g["present"] else
+            "not found. If it is plugged in, it has stopped answering: unplug its USB cable "
+            "for a few seconds and plug it back in")
+        if g["installed"]:
+            if not g["active"]:
+                detail = ("installed but not running: sudo systemctl start genos-touch-guard; "
+                          "see journalctl -u genos-touch-guard")
+            elif not g["known"]:
+                detail = "on, but it hasn't seen a touchscreen working yet: unplug the touchscreen and plug it back in once"
+            else:
+                detail = "on"
+            if g["outdated"]:
+                detail += "; a newer guard came with this update: sudo python3 %s install" % GUARD
+            if g["last"]:
+                detail += "; last: %s, %s" % (g["last"].get("what", ""),
+                                              time.strftime("%b %d %H:%M", time.localtime(g["last"].get("time", 0))))
+            add("Touchscreen guard", g["active"] and not g["outdated"], detail)
+        else:
+            add("Touchscreen guard", True, "off. To bring the touchscreen back by itself when it stops "
+                "answering on USB: sudo python3 %s install" % GUARD)
     last = session.last_failure()
     if last:
         add("Last app error", False, last)

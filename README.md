@@ -42,6 +42,7 @@ To remove it, run `bash uninstall.sh`. Photos stay in `~/Pictures/GenOS`.
 | Settings, on-screen keyboard | `genos/web/settings.js`, `keyboard.js`, `genos/settings_api.py` |
 | Drag to scroll on touchscreens that send mouse events | `genos/web/touchscroll.js` |
 | Real touch instead of mouse emulation (installer, Settings switch) | `genos/labwc_setup.py` |
+| Touchscreen guard: brings a USB touchscreen back when it stops answering (optional system service) | `genos/touch_guard.py` |
 | Web search and reader view | `genos/web_api.py` |
 | Automatic updates from GitHub | `genos/update_api.py` |
 | Bring Android windows to the front, touch-sized title bars | `genos/windows.py`, `labwc_setup.py` |
@@ -88,6 +89,27 @@ are gone.
     screen set up only in `/etc/xdg/labwc/rc.xml` isn't switched and gets no Settings
     switch: pick it in Screen Configuration, then use the switch in Settings. Picking
     a touchscreen there again sets it back to mouse mode, and updates leave that too.
+- **If touch stops working altogether:** some USB touch panels stop answering on USB
+  now and then. The kernel log (`dmesg`) shows `error -71` and `unable to enumerate USB
+  device`, and touch stays dead until the panel is unplugged. Unplug its USB cable for a
+  few seconds and plug it back in; Diagnostics shows **Touchscreen on USB: not found**
+  while it's gone. To have the Pi bring it back by itself, install the touchscreen guard
+  once, while the touchscreen works (it needs sudo, so an update never installs it):
+
+  ```
+  sudo python3 ~/.local/share/genos/touch_guard.py install
+  ```
+
+  It's a small system service (Linux 6.5 or later) that watches the USB port of each
+  touchscreen it has seen working. When one is gone but its port says it is still
+  plugged in, it switches that port off and on and resets the panel. From the third try
+  on a Raspberry Pi 5 it cuts power to every USB socket for 3 seconds instead, since the
+  Pi 5's four sockets share one power switch; never while any USB disk is plugged in,
+  and once per outage if it doesn't help. Tries back off to once an hour. A panel you
+  unplug, or a port you switch off, is left alone. Diagnostics shows whether it's on,
+  what it last did and when an update brings a newer guard; `journalctl -u
+  genos-touch-guard` shows everything. To remove it:
+  `sudo python3 /usr/local/lib/genos/touch_guard.py uninstall`.
 
 The app drawer also lists every app installed on the Pi.
 

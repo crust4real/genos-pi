@@ -12,4 +12,6 @@ rm -rf "$HOME/.local/share/genos" "$HOME/.config/genos" \
        "$HOME/.cache/genos-apps" "$HOME/.cache/genos-apps.log" "$HOME/.cache/genos-update" \
        "$HOME/.cache/genos.log"
 systemctl --user daemon-reload 2>/dev/null
+[ -f /etc/systemd/system/genos-touch-guard.service ] && \
+  echo "The touchscreen guard is a system service and stays. To remove it: sudo python3 /usr/local/lib/genos/touch_guard.py uninstall"
 echo "Gen OS removed. Your photos in ~/Pictures/GenOS were kept."

@@ -68,6 +68,12 @@ EOF
 say "Setting up touch: real touch for apps, title bars for Android windows"
 python3 "$APP_DIR/labwc_setup.py" apply || say "Couldn't change the window settings; Gen OS works without them"
 
+# The touchscreen guard is a system service an admin installs once (see
+# touch_guard.py). An update never touches it; it only says when it has a newer one.
+if [ -f /etc/systemd/system/genos-touch-guard.service ] && ! cmp -s "$APP_DIR/touch_guard.py" /usr/local/lib/genos/touch_guard.py; then
+  say "This update has a newer touchscreen guard. To use it: sudo python3 $APP_DIR/touch_guard.py install"
+fi
+
 mkdir -p "$HOME/.config/autostart"
 if [ "$AUTOSTART" = 1 ]; then
   cp "$HOME/.local/share/applications/genos.desktop" "$HOME/.config/autostart/genos.desktop"

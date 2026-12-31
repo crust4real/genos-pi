@@ -361,6 +361,14 @@ def set_touch(text, real, only=None):
     return _rewrite(text, pick)
 
 
+def screen_names(path=None):
+    """The touchscreens rc.xml has a mouseEmulation setting for."""
+    try:
+        return sorted(_screens(_read(path or os.path.join(config_dir(), "rc.xml"))))
+    except (OSError, UnicodeDecodeError):
+        return []
+
+
 def touch_status(path=None):
     """{"available": a touchscreen line Gen OS can switch, "real": real touch,
     "notice": the installer switched it and Gen OS hasn't said so yet}."""

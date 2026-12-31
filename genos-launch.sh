@@ -28,7 +28,7 @@ start_server() {
 
 [ "$(running_version)" = "$WANT" ] || start_server
 
-BROWSER="$(command -v chromium-browser || command -v chromium)"
+BROWSER="$(command -v chromium || command -v chromium-browser)"
 [ -n "$BROWSER" ] || { echo "Chromium is not installed" >&2; exit 1; }
 
 # Its own profile keeps the kiosk apart from your normal browser, so the

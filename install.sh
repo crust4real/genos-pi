@@ -19,9 +19,12 @@ done
 say() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 
 command -v python3 >/dev/null || { echo "python3 is missing: sudo apt install python3" >&2; exit 1; }
-if ! command -v chromium-browser >/dev/null && ! command -v chromium >/dev/null; then
+if ! command -v chromium >/dev/null && ! command -v chromium-browser >/dev/null; then
   say "Installing Chromium (asks for your password)"
-  sudo apt-get update && sudo apt-get install -y chromium-browser || sudo apt-get install -y chromium
+  sudo apt-get update
+  # Raspberry Pi OS trixie ships the current build as "chromium"; bookworm as "chromium-browser".
+  if apt-cache policy chromium 2>/dev/null | grep -q 'Candidate:.*rpt'; then PKG=chromium; else PKG=chromium-browser; fi
+  sudo apt-get install -y "$PKG" || sudo apt-get install -y chromium
 fi
 
 say "Copying Gen OS to $APP_DIR"

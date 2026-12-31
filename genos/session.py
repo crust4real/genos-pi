@@ -74,7 +74,7 @@ def last_error():
 
 
 def find_browser():
-    for name in ("chromium-browser", "chromium", "firefox-esr", "firefox"):
+    for name in ("chromium", "chromium-browser", "firefox-esr", "firefox"):
         path = shutil.which(name)
         if path:
             return path

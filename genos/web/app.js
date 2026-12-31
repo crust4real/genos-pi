@@ -49,6 +49,37 @@ $("#service-fix").addEventListener("click", async () => {
   Gen.toast("Open Gen OS again from the app menu");
 });
 
+/* ---------------- updates ---------------- */
+// Checks GitHub for a newer Gen OS at start and every 6 hours. With automatic
+// updates on (the default), it installs while the home screen is showing,
+// waits for the new server, then reloads into the new version.
+Gen.installUpdate = async () => {
+  try {
+    const r = await Gen.api("/api/update/install", {});
+    Gen.toast(r.message);
+  } catch (err) { Gen.toast(err.message); return; }
+  const until = Date.now() + 5 * 60 * 1000;
+  const poll = setInterval(async () => {
+    let v = null;
+    try { v = (await Gen.api("/api/ping")).version; } catch { /* restarting */ }
+    try { const u = await Gen.api("/api/update"); Gen.renderUpdate?.(u); if (u.status === "failed") { clearInterval(poll); Gen.toast(u.message); } } catch { /* restarting */ }
+    if (v && v !== Gen.version) { clearInterval(poll); Gen.toast(`Updated to Gen OS ${v}`); setTimeout(() => location.reload(), 800); }
+    if (Date.now() > until) clearInterval(poll);
+  }, 2000);
+};
+async function autoUpdate() {
+  try {
+    const u = await Gen.api("/api/update");
+    if (!u.available || !u.canInstall) return;
+    if (localStorage.getItem("genos.autoupdate") === "0") { Gen.toast(`Gen OS ${u.latest} is available: Settings → Software update`); return; }
+    if (!$("#home").classList.contains("active")) return; // don't interrupt an open app
+    Gen.toast(`Updating to Gen OS ${u.latest}…`);
+    Gen.installUpdate();
+  } catch { /* offline: try later */ }
+}
+setTimeout(autoUpdate, 15000);
+setInterval(autoUpdate, 6 * 60 * 60 * 1000);
+
 /* ---------------- Performance Mode ---------------- */
 function setPerf(on) {
   document.body.classList.toggle("perf", on);

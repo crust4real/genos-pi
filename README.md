@@ -23,6 +23,11 @@ You can also download `GenOS-Pi.tar.gz` from the
 Open it from the app menu, or run `genos`. To leave it, press the power button
 (top right) and choose **Exit Gen OS**.
 
+**Updates:** from version 1.4.0, Gen OS checks GitHub for a newer release when it
+starts and every 6 hours. It installs the update while the home screen is showing,
+then reloads. Turn this off in **Settings → Software update**, which also has
+**Check now**. Only this project's own GitHub release is downloaded.
+
 To remove it, run `bash uninstall.sh`. Photos stay in `~/Pictures/GenOS`.
 
 ## What's in it
@@ -36,6 +41,7 @@ To remove it, run `bash uninstall.sh`. Photos stay in `~/Pictures/GenOS`.
 | Gen Browser, Gen Files, Gen Terminal | `genos/web/apps.js` |
 | Settings, on-screen keyboard | `genos/web/settings.js`, `keyboard.js`, `genos/settings_api.py` |
 | Web search and reader view | `genos/web_api.py` |
+| Automatic updates from GitHub | `genos/update_api.py` |
 | Local API: apps, launch, stats, photos, power, files, terminal | `genos/server.py`, `files_api.py`, `terminal.py` |
 
 The dock has four built-in Gen apps. A Pi has no phone or SMS, so Phone and Messages

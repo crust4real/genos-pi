@@ -101,6 +101,27 @@
     return false;
   }
 
+  /* ---------- software update ---------- */
+  function renderUpdate(u) {
+    const sub = $("#st-upd-sub"), btn = $("#st-upd-install");
+    $("#st-upd-text").firstChild.textContent = `Gen OS ${u.current}`;
+    btn.hidden = !(u.available && u.canInstall) || ["downloading", "installing"].includes(u.status);
+    if (["downloading", "installing"].includes(u.status)) sub.textContent = u.message;
+    else if (u.status === "failed") sub.textContent = u.message;
+    else if (u.available) sub.textContent = u.canInstall ? `Version ${u.latest} is available` : `Version ${u.latest} is available (installs on the Pi only)`;
+    else if (u.latest) sub.textContent = "Up to date";
+    else sub.textContent = u.message || "Couldn't check yet";
+  }
+  async function checkUpdate(force) {
+    $("#st-upd-sub").textContent = "Checking…";
+    try { renderUpdate(await Gen.api(`/api/update${force ? "?force=1" : ""}`)); }
+    catch (err) { $("#st-upd-sub").textContent = err.message; }
+  }
+  $("#st-upd-check").addEventListener("click", () => checkUpdate(true));
+  $("#st-upd-install").addEventListener("click", () => Gen.installUpdate());
+  $("#st-upd-auto").addEventListener("change", (e) => localStorage.setItem("genos.autoupdate", e.target.checked ? "1" : "0"));
+  Gen.renderUpdate = renderUpdate;
+
   /* ---------- about ---------- */
   function renderAbout() {
     const s = info.stats, up = info.uptime;
@@ -150,6 +171,8 @@
     perf.checked = document.body.classList.contains("perf");
     h24.checked = localStorage.getItem("genos.clock24") === "1";
     markAccent(); markKb();
+    $("#st-upd-auto").checked = localStorage.getItem("genos.autoupdate") !== "0";
+    checkUpdate(false);
     try {
       info = await Gen.api("/api/settings");
       $("#st-autostart").checked = info.autostart;

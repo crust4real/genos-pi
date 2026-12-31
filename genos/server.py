@@ -25,6 +25,7 @@ import files_api
 import session
 import settings_api
 import terminal
+import update_api
 import web_api
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
@@ -378,6 +379,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json({"ok": False, "message": "Only your home folder is available"}, 403)
             except (OSError, FileNotFoundError):
                 return self._json({"ok": False, "message": "Not found"}, 404)
+            if path == "/api/update":
+                return self._json(update_api.check(query.get("force") == "1"))
             if path == "/api/search":
                 try:
                     return self._json(web_api.search(query.get("q", "")))
@@ -439,6 +442,9 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json({"ok": ok, "message": msg}, 200 if ok else 400)
         if path == "/api/power":
             return self._json({"ok": power(str(body.get("action", "")))})
+        if path == "/api/update/install":
+            ok, msg = update_api.install()
+            return self._json({"ok": ok, "message": msg}, 200 if ok else 400)
         if path == "/api/browse":
             ok, msg = browse(str(body.get("url", "")))
             return self._json({"ok": ok, "message": msg}, 200 if ok else 400)

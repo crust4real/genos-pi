@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="genos-version" content="1.4.0">
+<meta name="genos-version" content="1.4.1">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Gen OS</title>
 <link rel="stylesheet" href="styles.css">
@@ -254,7 +254,7 @@
 
       <h3 class="st-h">Keyboard</h3>
       <div class="glass st-group">
-        <div class="st-row"><span>On-screen keyboard<small>Auto shows it when you tap a text box</small></span>
+        <div class="st-row"><span>On-screen keyboard<small>Auto shows it for text boxes until you type on a real keyboard</small></span>
           <div class="seg" id="st-kb"><button data-v="auto">Auto</button><button data-v="always">Always</button><button data-v="off">Off</button></div></div>
       </div>
 
@@ -297,6 +297,7 @@
 <div id="toast" class="glass toast" role="status"></div>
 
 <script src="glass.js"></script>
+<script src="touchscroll.js"></script>
 <script src="app.js"></script>
 <script src="camera.js"></script>
 <script src="editor.js"></script>

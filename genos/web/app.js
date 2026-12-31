@@ -266,14 +266,16 @@ document.addEventListener("keydown", (e) => {
 });
 
 // Swipe up on home opens the drawer; swipe down at the top of the grid closes it.
-let startY = null, startTarget = null;
-document.addEventListener("pointerdown", (e) => { startY = e.clientY; startTarget = e.target; });
+// The grid's position is taken when the finger lands, so scrolling back up to the
+// top in one drag doesn't also close the drawer.
+let startY = null, startTarget = null, startGridTop = 0;
+document.addEventListener("pointerdown", (e) => { startY = e.clientY; startTarget = e.target; startGridTop = grid.scrollTop; });
 document.addEventListener("pointerup", (e) => {
   if (startY == null) return;
   const dy = e.clientY - startY;
   if ($("#home").classList.contains("active")) {
     if (drawer.hidden && dy < -90 && !startTarget.closest("button")) openDrawer();
-    else if (!drawer.hidden && dy > 110 && grid.scrollTop <= 0) closeDrawer();
+    else if (!drawer.hidden && dy > 110 && startGridTop <= 0) closeDrawer();
   }
   startY = null;
 });

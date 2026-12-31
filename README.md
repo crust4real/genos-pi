@@ -61,15 +61,20 @@ are gone.
 - **Settings** (gear, top right): Performance Mode, 24-hour clock, accent colour,
   brightness (where the screen allows it), volume, Wi-Fi, the on-screen keyboard,
   open at login, restart and shut down, About, and **Diagnostics**.
-- **Gen Keyboard:** an on-screen keyboard that appears when you tap a text box
-  with a finger. Set it to Always or Off in Settings.
+- **Gen Keyboard:** an on-screen keyboard that appears when you tap a text box,
+  until you type on a real keyboard. Set it to Always or Off in Settings.
+- **Touch:** drag any list to scroll it, even on touchscreens set up to act like a
+  mouse (the Raspberry Pi OS default for many screens).
 
 The app drawer also lists every app installed on the Pi.
 
 ## If something doesn't work
 
 Open **Settings → Diagnostics → Run check**. It tests the browser, files, terminal,
-Trash, sound and Wi-Fi on your Pi and says what's missing. If a red banner says the
+Trash, sound and Wi-Fi on your Pi and says what's missing. It also
+shows the last app or file Gen OS couldn't open and why. That note clears when the same
+app opens fine, when you close Gen OS, or when the Pi restarts or Gen OS updates. The output
+of the 30 newest launches is kept in `~/.cache/genos-apps/`. If a red banner says the
 background service is out of date, tap **Close Gen OS** and open it again from the
 app menu.
 

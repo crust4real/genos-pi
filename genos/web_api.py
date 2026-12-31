@@ -9,6 +9,7 @@ import gzip
 import html
 import ssl
 import json
+import os
 import re
 import urllib.error
 import urllib.parse
@@ -16,7 +17,12 @@ import urllib.request
 import zlib
 from html.parser import HTMLParser
 
-UA = "Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36 (KHTML, like Gecko) GenOS/1.3"
+try:
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "VERSION"), encoding="utf-8") as _fh:
+        _VERSION = _fh.read().strip()
+except OSError:
+    _VERSION = "dev"
+UA = f"Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36 (KHTML, like Gecko) GenOS/{_VERSION}"
 MAX_BYTES = 4 * 1024 * 1024
 TIMEOUT = 12
 

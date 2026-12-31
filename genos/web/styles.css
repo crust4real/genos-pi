@@ -42,6 +42,9 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .glass::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
   background: linear-gradient(160deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.03) 32%, transparent 60%, rgba(255,255,255,.05) 100%); }
 body.perf .glass { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+body.drag-scrolling, body.drag-scrolling * { user-select: none !important; }
+body.drag-scrolling .press:active { transform: none; }
+img { -webkit-user-drag: none; }
 
 /* ---------------- motion ---------------- */
 .press { transition: transform .45s var(--spring), background-color .3s; }
@@ -264,7 +267,7 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: 22px; height:
 .osk-key.k-space { flex-grow: 5; max-width: 420px; font-size: 14px; color: rgba(255,255,255,.7); }
 .osk-key.k-enter { flex-grow: 1.6; max-width: 120px; background: var(--blue); }
 .osk-key.on { background: rgba(255,255,255,.9); color: #000; }
-body.kb-open .view { padding-bottom: calc(var(--kb-h) + 10px); }
+body.kb-open .view { padding-bottom: calc(var(--kb-h) + 10px) !important; }  /* beats each view's own #id padding */
 body.kb-open .drawer { bottom: var(--kb-h); }
 body.kb-open .sheet-backdrop { bottom: var(--kb-h); }
 
@@ -286,6 +289,7 @@ body.kb-open .sheet-backdrop { bottom: var(--kb-h); }
 .st-muted { color: var(--text2); font-size: 14px; }
 .st-slider input { flex: 1; max-width: 360px; }
 .st-btn.danger { color: var(--danger); }
+.st-row .pill-btn { height: 38px; padding: 0 18px; font-size: 14px; }
 .st-btn.active .st-net { color: var(--accent-hi); font-weight: 600; }
 .bars { letter-spacing: -1px; font-size: 12px; }
 .st-accents { display: flex; gap: 10px; }

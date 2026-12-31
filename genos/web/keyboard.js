@@ -1,6 +1,8 @@
 // Gen Keyboard: an on-screen keyboard for touchscreens with no keyboard attached.
-// Mode (Settings > Keyboard): "auto" shows it when a text box is tapped with a
-// finger, "always" for any focus, "off" never (use a real keyboard or the Pi's own).
+// Mode (Settings > Keyboard): "auto" shows it for text boxes until a real key is
+// pressed, "always" for any focus, "off" never (use a real keyboard or the Pi's own).
+// Auto can't wait for a finger: many Pi touchscreens are set up to send mouse
+// events (labwc's mouseEmulation), so a tap looks exactly like a mouse click.
 (function () {
   const LAYOUTS = {
     abc: [
@@ -30,7 +32,7 @@
   kb.hidden = true;
   document.body.appendChild(kb);
 
-  let layout = "abc", shift = false, target = null, lastPointer = "mouse", realKeyboard = false;
+  let layout = "abc", shift = false, target = null, realKeyboard = false;
   const mode = () => localStorage.getItem("genos.kb") || "auto";
 
   function render() {
@@ -76,12 +78,11 @@
     document.documentElement.style.setProperty("--kb-h", "0px");
   }
 
-  document.addEventListener("pointerdown", (e) => { if (!kb.contains(e.target)) lastPointer = e.pointerType; }, true);
   document.addEventListener("focusin", (e) => {
     const el = e.target;
     if (!isText(el)) return;
     const m = mode();
-    if (m === "always" || (m === "auto" && lastPointer === "touch" && !realKeyboard)) show(el);
+    if (m === "always" || (m === "auto" && !realKeyboard)) show(el);
     else if (el.inputMode === "none") el.inputMode = "";
   });
   document.addEventListener("focusout", () => {
@@ -139,5 +140,5 @@
   kb.addEventListener("pointerleave", release);
   kb.addEventListener("pointercancel", release);
 
-  window.GenKeyboard = { hide, mode, setMode(m) { localStorage.setItem("genos.kb", m); realKeyboard = false; if (m === "off") hide(); } };
+  window.GenKeyboard = { hide, mode, hasRealKeyboard: () => realKeyboard, setMode(m) { localStorage.setItem("genos.kb", m); realKeyboard = false; if (m === "off") hide(); } };
 })();

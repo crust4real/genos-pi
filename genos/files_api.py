@@ -86,7 +86,7 @@ def open_file(rel):
         os.startfile(full)  # preview on a PC
         return True, ""
     if shutil.which("xdg-open"):
-        return session.spawn(["xdg-open", full])
+        return session.spawn(["xdg-open", full], label="~/" + os.path.relpath(full, HOME))  # the path: same-named files stay apart
     return False, "No app is set up to open files (xdg-open is missing)"
 
 

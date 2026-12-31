@@ -170,7 +170,7 @@ def launch(app_id):
         cmd = ["gtk-launch", app_id]
     else:
         cmd = _command_for(entry)
-    ok, msg = session.spawn(cmd)
+    ok, msg = session.spawn(cmd, label=entry["name"])
     return ok, entry["name"] if ok else msg
 
 
@@ -275,6 +275,7 @@ def power(action):
         # Close only the Gen OS kiosk window (its own Chromium profile).
         if IS_LINUX:
             subprocess.run(["pkill", "-f", KIOSK_MARKER], check=False)
+        session.forget_failure()
         return True
     if action in ("reboot", "poweroff") and IS_LINUX and shutil.which("systemctl"):
         subprocess.Popen(["systemctl", action], start_new_session=True)
@@ -296,9 +297,9 @@ def browse(url):
     browser = session.find_browser()
     if browser:
         # The normal browser profile, as its own window above Gen OS.
-        return session.spawn([browser, "--new-window", url], wait=2.5)
+        return session.spawn([browser, "--new-window", url], wait=2.5, label="Web browser")
     if shutil.which("xdg-open"):
-        return session.spawn(["xdg-open", url])
+        return session.spawn(["xdg-open", url], label="Web browser")
     return False, "No web browser is installed (sudo apt install chromium-browser)"
 
 

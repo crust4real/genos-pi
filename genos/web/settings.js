@@ -42,6 +42,16 @@
     try {
       const r = await Gen.api("/api/wifi");
       if (!r.available) { box.innerHTML = '<div class="st-row st-muted">Wi-Fi control isn\'t available on this device.</div>'; return; }
+      if (r.off) {
+        box.innerHTML = '<div class="st-row"><span>Wi-Fi is turned off</span><button class="pill-btn press" id="st-wifi-on" type="button">Turn on</button></div>';
+        $("#st-wifi-on").addEventListener("click", async () => {
+          box.innerHTML = '<div class="st-row st-muted">Turning Wi-Fi on…</div>';
+          try { const t = await Gen.api("/api/wifi/radio", { on: true }); if (t.ok === false) Gen.toast(t.message || "Couldn't turn Wi-Fi on"); }
+          catch (err) { Gen.toast(err.message); }
+          setTimeout(loadWifi, 2500);  // give the radio a moment to find networks
+        });
+        return;
+      }
       if (!r.networks.length) { box.innerHTML = `<div class="st-row st-muted">${r.message || "No networks found."}</div>`; return; }
       box.innerHTML = "";
       r.networks.forEach((n) => {

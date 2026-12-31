@@ -110,6 +110,10 @@ def _split_nmcli(line):
 def wifi_list():
     if not shutil.which("nmcli"):
         return {"available": False, "networks": []}
+    # A switched-off radio lists nothing, which looked like "no networks around".
+    code, radio = _run(["nmcli", "-t", "-f", "WIFI", "general"], timeout=5)
+    if code == 0 and radio.strip() == "disabled":
+        return {"available": True, "off": True, "networks": [], "message": "Wi-Fi is turned off."}
     code, out = _run(["nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "auto"], timeout=15)
     if code != 0:
         return {"available": True, "networks": [], "message": out.strip()[:200]}
@@ -124,6 +128,16 @@ def wifi_list():
             best[net["ssid"]] = net
     nets = sorted(best.values(), key=lambda n: (not n["active"], -n["signal"]))
     return {"available": True, "networks": nets[:20]}
+
+
+def wifi_radio(on):
+    """Turn the Wi-Fi radio on or off (NetworkManager lets the desktop user do this)."""
+    if not shutil.which("nmcli"):
+        return False, "NetworkManager not found"
+    code, out = _run(["nmcli", "radio", "wifi", "on" if on else "off"], timeout=10)
+    if code != 0:
+        return False, out.strip()[:160] or "Couldn't change Wi-Fi"
+    return True, "Wi-Fi is on" if on else "Wi-Fi is off"
 
 
 def wifi_connect(ssid, password):
@@ -222,7 +236,7 @@ def diagnostics():
         "gio" if shutil.which("gio") else "no Trash tool: Move to Trash won't work")
     add("Sound control", volume()["available"] or not IS_LINUX, "wpctl/amixer" if volume()["available"] else "no wpctl or amixer")
     add("Wi-Fi control", shutil.which("nmcli") or not IS_LINUX, "nmcli" if shutil.which("nmcli") else "NetworkManager not found")
-    last = session.last_error()
+    last = session.last_failure()
     if last:
         add("Last app error", False, last)
     return checks
@@ -236,6 +250,8 @@ def handle(path, body):
             return set_brightness(body.get("level", 100))
         if path == "/api/settings/autostart":
             return set_autostart(bool(body.get("on")))
+        if path == "/api/wifi/radio":
+            return wifi_radio(bool(body.get("on")))
         if path == "/api/wifi/connect":
             return wifi_connect(str(body.get("ssid", "")), str(body.get("password", "")))
     except (OSError, ValueError, TypeError) as exc:

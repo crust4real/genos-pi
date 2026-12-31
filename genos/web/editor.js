@@ -68,8 +68,13 @@
     const r = compare.getBoundingClientRect();
     setSplit(((e.clientX - r.left) / r.width) * 100);
   }
-  compare.addEventListener("pointerdown", (e) => { compare.setPointerCapture(e.pointerId); fromPointer(e); });
-  compare.addEventListener("pointermove", (e) => { if (compare.hasPointerCapture(e.pointerId)) fromPointer(e); });
+  // Tracked on the document by button state, not pointer capture: on the Pi a
+  // mouse-emulated touch reports its moves under a different pointer id.
+  let splitting = false;
+  compare.addEventListener("pointerdown", (e) => { splitting = true; fromPointer(e); });
+  document.addEventListener("pointermove", (e) => { if (splitting && (e.buttons & 1)) fromPointer(e); });
+  document.addEventListener("pointerup", () => { splitting = false; });
+  document.addEventListener("pointercancel", () => { splitting = false; });
 
   Object.values(controls).forEach((el) => el.addEventListener("input", () => {
     if (el.type === "range") el.nextElementSibling.textContent = el.value;

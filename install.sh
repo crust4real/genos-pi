@@ -21,9 +21,10 @@ say() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 command -v python3 >/dev/null || { echo "python3 is missing: sudo apt install python3" >&2; exit 1; }
 if ! command -v chromium >/dev/null && ! command -v chromium-browser >/dev/null; then
   say "Installing Chromium (asks for your password)"
-  sudo apt-get update
+  sudo apt-get update || say "apt-get update failed; trying with the package lists already on this Pi"
   # Raspberry Pi OS trixie ships the current build as "chromium"; bookworm as "chromium-browser".
-  if apt-cache policy chromium 2>/dev/null | grep -q 'Candidate:.*rpt'; then PKG=chromium; else PKG=chromium-browser; fi
+  # LC_ALL=C keeps the "Candidate:" label in English; no grep -q, so apt-cache isn't cut off mid-write under pipefail.
+  if LC_ALL=C apt-cache policy chromium 2>/dev/null | grep 'Candidate:.*rpt' >/dev/null; then PKG=chromium; else PKG=chromium-browser; fi
   sudo apt-get install -y "$PKG" || sudo apt-get install -y chromium
 fi
 
